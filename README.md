@@ -38,4 +38,4 @@ Originally created by [Mark Parker (@msp1974)](https://github.com/msp1974).
 
 [Report a bug](https://github.com/andyblac/wiser-zigbee-card/issues) or [share ideas and ask questions](https://github.com/andyblac/wiser-zigbee-card/discussions).
 
-Device artwork requires a Wiser integration release containing the shared image catalogue (issue #841). Under **UI options**, **Pre-cache resource images** is enabled by default. Disable it on every Wiser hub to load artwork only when needed, then reload the browser. Cards use identical image URLs so the browser can reuse cached downloads.
+Device artwork requires a Wiser integration release containing the shared image catalogue (issue #841). Under **UI options**, **Pre-cache resource images** is disabled by default, so artwork loads only when needed. Enable it on an active Wiser hub to download shared artwork in advance, then reload the browser. Cards use identical image URLs so the browser can reuse cached downloads.
