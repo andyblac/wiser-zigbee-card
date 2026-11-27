@@ -51,7 +51,11 @@ const { WiserZigbeeCard } = load("src/wiser-zigbee-card.ts", {
       return { ...original, ...changes };
     },
   },
-  "./device-images": { DEVICE_IMAGES: {}, FALLBACK_DEVICE_IMAGE: "" },
+  "./device-images": {
+    deviceImage: () => "",
+    loadDeviceImages: async () => {},
+    FALLBACK_DEVICE_IMAGE: "",
+  },
   "./const": { OPTIONS: {} },
   "./area-spacing": load("src/area-spacing.ts"),
   "./device-appearance": load("src/device-appearance.ts"),

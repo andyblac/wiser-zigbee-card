@@ -10,3 +10,50 @@ export const FALLBACK_DEVICE_IMAGE =
 export const DEVICE_IMAGES: Record<string, string> = {
   ...images,
 };
+
+const resolvedImages: Record<string, string> = {};
+const pendingImages = new Map<string, Promise<void>>();
+
+export function deviceImage(group: string): string {
+  const url = DEVICE_IMAGES[group];
+  return resolvedImages[url] ?? FALLBACK_DEVICE_IMAGE;
+}
+
+export async function loadDeviceImages(groups: string[]): Promise<void> {
+  await Promise.all(
+    [
+      ...new Set(groups.map((group) => DEVICE_IMAGES[group]).filter(Boolean)),
+    ].map((url) => {
+      if (resolvedImages[url]) return Promise.resolve();
+      const pending = pendingImages.get(url);
+      if (pending) return pending;
+      const request = fetch(url)
+        .then((response) => {
+          if (!response.ok)
+            throw new Error(`Unable to load Wiser device artwork: ${url}`);
+          return response.blob();
+        })
+        .then(
+          (blob) =>
+            new Promise<string>((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () => resolve(String(reader.result));
+              reader.onerror = () => reject(reader.error);
+              reader.readAsDataURL(blob);
+            }),
+        )
+        .then((image) => {
+          resolvedImages[url] = image;
+        })
+        .catch(() => {
+          // Retain offline/tint rendering if artwork is temporarily unavailable.
+          // A later graph refresh will retry the original URL.
+        })
+        .then(() => {
+          pendingImages.delete(url);
+        });
+      pendingImages.set(url, request);
+      return request;
+    }),
+  );
+}

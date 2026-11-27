@@ -30,10 +30,12 @@ The [wiki](https://github.com/andyblac/wiser-zigbee-card/wiki) contains the full
 - [Troubleshooting](https://github.com/andyblac/wiser-zigbee-card/wiki/Troubleshooting) — help with loading, device details and saved layouts.
 - [Development](https://github.com/andyblac/wiser-zigbee-card/wiki/Development) — building, testing and running the demo.
 
-Product images are embedded in the bundle. See [ASSETS.md](ASSETS.md) for image sources and device coverage.
+Product images are shared with the other Wiser cards and served by the Wiser integration from `/wiser/images/`. See [ASSETS.md](ASSETS.md) for image sources and device coverage.
 
 Originally created by [Mark Parker (@msp1974)](https://github.com/msp1974).
 
 ## Feedback
 
 [Report a bug](https://github.com/andyblac/wiser-zigbee-card/issues) or [share ideas and ask questions](https://github.com/andyblac/wiser-zigbee-card/discussions).
+
+Device artwork requires a Wiser integration release containing the shared image catalogue (issue #841). Under **UI options**, **Pre-cache resource images** is enabled by default. Disable it on every Wiser hub to load artwork only when needed, then reload the browser. Cards use identical image URLs so the browser can reuse cached downloads.

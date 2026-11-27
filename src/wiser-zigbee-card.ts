@@ -38,7 +38,11 @@ import type {
   zigbeeData,
   node as ZigbeeNode,
 } from "./types";
-import { DEVICE_IMAGES, FALLBACK_DEVICE_IMAGE } from "./device-images";
+import {
+  deviceImage,
+  loadDeviceImages,
+  FALLBACK_DEVICE_IMAGE,
+} from "./device-images";
 import { OPTIONS } from "./const";
 import {
   areaGraph,
@@ -433,6 +437,7 @@ export class WiserZigbeeCard
         undefined,
         this.config.group_by,
       );
+      await loadDeviceImages(data.nodes.map((node) => node.group));
       if (request !== this.requestId || !this.isConnected) return;
       const compatibleLayout =
         (this.config.layout_orientation ?? this.orientation) ===
@@ -544,7 +549,7 @@ export class WiserZigbeeCard
             ? AREA_NODE_IMAGE
             : node.group === "HomeAssistant"
               ? HOME_ASSISTANT_NODE_IMAGE
-              : (DEVICE_IMAGES[node.group] ?? FALLBACK_DEVICE_IMAGE);
+              : deviceImage(node.group);
         return {
           ...node,
           ...(positions?.[node.id] ?? {}),

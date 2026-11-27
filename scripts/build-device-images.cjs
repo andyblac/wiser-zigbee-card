@@ -1,20 +1,15 @@
-// Embed device artwork so the distributed card remains a single JS file.
-const { readFileSync, writeFileSync } = require("node:fs");
+// Shared artwork ships with the Wiser integration, not the card bundle.
+// Keep this validation command for existing build/start workflows.
+const { readFileSync } = require("node:fs");
 const { resolve } = require("node:path");
-const root = resolve(__dirname, "..");
-const manifest = JSON.parse(
-  readFileSync(resolve(root, "assets/devices/manifest.json"), "utf8"),
+const images = JSON.parse(
+  readFileSync(resolve(__dirname, "../src/device-image-data.json"), "utf8"),
 );
-const images = Object.fromEntries(
-  Object.entries(manifest).map(([group, entry]) => {
-    const image = readFileSync(resolve(root, "assets/devices", entry.file));
-    return [group, `data:image/png;base64,${image.toString("base64")}`];
-  }),
-);
-writeFileSync(
-  resolve(root, "src/device-image-data.json"),
-  JSON.stringify(images),
-);
+for (const url of Object.values(images)) {
+  if (!/^\/wiser\/images\/devices\/[a-z0-9-]+\.png$/.test(url)) {
+    throw new Error(`Invalid shared Wiser artwork URL: ${url}`);
+  }
+}
 console.log(
-  `Embedded transparent artwork for ${Object.keys(images).length} device types.`,
+  `Using shared integration artwork for ${Object.keys(images).length} device types.`,
 );
