@@ -271,3 +271,5 @@ for (const language of supported) {
     }
   }
 }
+
+assert.equal(localizeSignal("very_good", {language:"fr"}), localizeSignal("VeryGood", {language:"fr"}));

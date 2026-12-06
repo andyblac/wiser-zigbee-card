@@ -1622,12 +1622,12 @@ export class WiserZigbeeCard
       (edge) => edge.from === node.id,
     )?.to;
     const deviceSignal = receptionMetrics(
-      attrs?.device_reception_RSSI,
-      attrs?.device_reception_LQI,
+      attrs?.device_reception_rssi ?? attrs?.device_reception_RSSI,
+      attrs?.device_reception_lqi ?? attrs?.device_reception_LQI,
     );
     const hubSignal = receptionMetrics(
-      attrs?.controller_reception_RSSI,
-      attrs?.controller_reception_LQI,
+      attrs?.controller_reception_rssi ?? attrs?.controller_reception_RSSI,
+      attrs?.controller_reception_lqi ?? attrs?.controller_reception_LQI,
     );
     const quality = attrs?.displayed_signal_strength
       ? localizeSignal(attrs.displayed_signal_strength, this.hass)
@@ -1644,8 +1644,8 @@ export class WiserZigbeeCard
           ? undefined
           : `${attrs.wifi_strength_percent}%`,
       ],
-      ["network.ssid", attrs?.wifi_SSID],
-      ["network.ip", attrs?.wifi_IP],
+      ["network.ssid", attrs?.wifi_ssid ?? attrs?.wifi_SSID],
+      ["network.ip", attrs?.wifi_ip ?? attrs?.wifi_IP],
     ];
     const rows: [string, unknown][] =
       node.group === "HomeAssistant"
