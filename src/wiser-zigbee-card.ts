@@ -43,7 +43,7 @@ import {
   loadDeviceImages,
   FALLBACK_DEVICE_IMAGE,
 } from "./device-images";
-import { OPTIONS } from "./const";
+import { CARD_VERSION, OPTIONS } from "./const";
 import {
   areaGraph,
   visibleAreaGraph,
@@ -73,6 +73,12 @@ import {
   HOME_ASSISTANT_NODE_IMAGE,
   withHomeAssistantLink,
 } from "./home-assistant-link";
+
+console.info(
+  `%c WISER-ZIGBEE-CARD %c ${CARD_VERSION} `,
+  "color:#000;background:#3dcd58;font-weight:bold;padding:2px 6px;border-radius:4px 0 0 4px;",
+  "color:#3dcd58;background:#000;font-weight:bold;padding:2px 6px;border-radius:0 4px 4px 0;",
+);
 
 (window as any).customCards = (window as any).customCards || [];
 if (

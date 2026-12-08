@@ -1,6 +1,6 @@
 {
   "name": "wiser-zigbee-card",
-  "version": "3.0.13-beta.1-dev.2",
+  "version": "3.0.13-beta.1-dev.9",
   "description": "Wiser Zigbee Card",
   "keywords": [
     "home-assistant",
@@ -48,9 +48,9 @@
   },
   "scripts": {
     "start": "rollup -c rollup.config.dev.js --watch --bundleConfigAsCjs",
-    "build": "npm run lint && npm run rollup",
-    "build:dev": "rollup -c --configDev --bundleConfigAsCjs",
-    "build:release": "npm run lint && rollup -c --configRelease --bundleConfigAsCjs",
+    "build": "node scripts/build.mjs",
+    "build:dev": "node scripts/build.mjs --dev",
+    "build:release": "node scripts/build.mjs --release",
     "lint": "prettier --write .",
     "rollup": "rollup -c --bundleConfigAsCjs",
     "images": "node scripts/build-device-images.cjs",
