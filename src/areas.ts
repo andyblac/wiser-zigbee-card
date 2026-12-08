@@ -114,8 +114,35 @@ export async function withDeviceAreas(
   return {
     ...data,
     nodes: data.nodes.map((node) => {
+      const cloudDevices =
+        node.connection_type === "cloud"
+          ? devices.filter((device) =>
+              device.identifiers.some(
+                ([domain, identifier]) =>
+                  domain === "wiser" &&
+                  identifier === `${selectedHub} device ${node.device_id}`,
+              ),
+            )
+          : [];
+      const cloudDevice =
+        cloudDevices.length === 1 ? cloudDevices[0] : undefined;
+      const cloudEntities = cloudDevice
+        ? entities.filter(
+            (entity) =>
+              entity.platform === "wiser" &&
+              entity.device_id === cloudDevice.id &&
+              hass.states[entity.entity_id],
+          )
+        : [];
       const candidates = matches.get(node.id) ?? [];
-      const entity = candidates.length === 1 ? candidates[0] : undefined;
+      const entity =
+        node.connection_type === "cloud"
+          ? (cloudEntities.find((entity) =>
+              entity.entity_id.startsWith("switch."),
+            ) ?? cloudEntities[0])
+          : candidates.length === 1
+            ? candidates[0]
+            : undefined;
       const device = entity?.device_id
         ? devicesById.get(entity.device_id)
         : undefined;
@@ -135,6 +162,14 @@ export async function withDeviceAreas(
 
       return {
         ...node,
+        ...(node.connection_type === "cloud"
+          ? {
+              connection_label:
+                entity && hass.states[entity.entity_id]?.state === "unavailable"
+                  ? "Offline"
+                  : "Unknown",
+            }
+          : {}),
         area_id: area?.area_id,
         area_name: area?.name,
         area_icon: area?.icon,

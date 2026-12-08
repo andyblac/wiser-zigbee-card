@@ -40,6 +40,9 @@ export interface WiserZigbeeCardConfig extends LovelaceCardConfig {
 }
 
 export interface node {
+  connection_type?: "cloud";
+  device_id?: number;
+  equipment_id?: number;
   area_id?: string;
   area_name?: string;
   area_icon?: string;
@@ -55,6 +58,7 @@ export interface node {
 }
 
 export interface edge {
+  connection_type?: "cloud";
   id: string;
   from: number;
   to: number;

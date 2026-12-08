@@ -1,3 +1,4 @@
+import { withCloudLinks, CLOUD_NODE_IMAGE } from "./cloud-link";
 import { deviceBatteryLevel, batteryIcon, batteryColor } from "./battery";
 import { buttonConfirmation } from "./action-confirmation";
 import { exportSettings, importSettings } from "./settings-transfer";
@@ -154,9 +155,11 @@ export class WiserZigbeeCard
     if (!node) return this.t("card.unknown_device");
     return node.group === "Controller" && node.label === "Wiser Hub"
       ? this.t("card.hub")
-      : node.group === "HomeAssistant"
-        ? this.t("card.home_assistant")
-        : deviceDetailsLabel(node);
+      : node.group === "Cloud"
+        ? this.t("card.cloud")
+        : node.group === "HomeAssistant"
+          ? this.t("card.home_assistant")
+          : deviceDetailsLabel(node);
   }
   private appearanceSignature(): string {
     const themes = this.hass?.themes as
@@ -435,6 +438,11 @@ export class WiserZigbeeCard
       source = await withDeviceAreas(this.hass, source, this.config.hub);
       if (this.config.show_home_assistant)
         source = withHomeAssistantLink(source, this.t("card.home_assistant"));
+      source = withCloudLinks(
+        source,
+        this.t("card.cloud"),
+        this.t("card.home_assistant"),
+      );
       const data = arrangeNetwork(
         this.config.group_by === "area"
           ? areaGraph(source, this.t("card.unassigned_area"))
@@ -544,29 +552,36 @@ export class WiserZigbeeCard
           ? "Offline"
           : this.zigbeeData!.edges.find((edge) => edge.from === node.id)?.label;
         const tint =
+          !node.connection_type &&
           colorIcons &&
           node.group !== "Area" &&
           node.group !== "Controller" &&
-          node.group !== "HomeAssistant"
+          node.group !== "HomeAssistant" &&
+          node.group !== "Cloud"
             ? signalColor(status, true, theme)
             : undefined;
         const artwork =
           node.group === "Area"
             ? AREA_NODE_IMAGE
-            : node.group === "HomeAssistant"
-              ? HOME_ASSISTANT_NODE_IMAGE
-              : deviceImage(node.group);
+            : node.group === "Cloud"
+              ? CLOUD_NODE_IMAGE
+              : node.group === "HomeAssistant"
+                ? HOME_ASSISTANT_NODE_IMAGE
+                : deviceImage(node.group);
         return {
           ...node,
           ...(positions?.[node.id] ?? {}),
           shape: "image",
           image: statusImage(artwork, tint, offline),
           brokenImage: statusImage(FALLBACK_DEVICE_IMAGE, tint, offline),
-          size: node.group === "HomeAssistant" ? 29 : 32,
+          size:
+            node.group === "HomeAssistant" || node.group === "Cloud" ? 29 : 32,
           label:
             node.group === "Area"
               ? `${node.label} ${this.collapsedAreas.has(node.area_id ?? "") ? "▸" : "▾"}`
-              : node.group === "Controller" || node.group === "HomeAssistant"
+              : node.group === "Controller" ||
+                  node.group === "HomeAssistant" ||
+                  node.group === "Cloud"
                 ? this.deviceName(node)
                 : this.config?.group_by === "area"
                   ? areaDeviceMapLabel(node)
@@ -578,10 +593,16 @@ export class WiserZigbeeCard
         };
       }),
       edges: visible.edges.map((edge) => {
-        const color = signalColor(edge.label, colorLinks, theme);
+        const color =
+          edge.connection_type && edge.label === "Unknown"
+            ? this.textColor
+            : signalColor(edge.label, colorLinks, theme);
         return {
           ...edge,
           label: "",
+          ...(edge.connection_type
+            ? { dashes: true, arrows: { to: { enabled: false } } }
+            : {}),
           color: { color, highlight: color, hover: color, inherit: false },
         };
       }),
@@ -691,6 +712,7 @@ export class WiserZigbeeCard
         node.group !== "Area" &&
         node.group !== "Controller" &&
         node.group !== "HomeAssistant" &&
+        node.group !== "Cloud" &&
         (node.area_id ?? "") === (header.area_id ?? "") &&
         positions[node.id]
       )
@@ -733,6 +755,9 @@ export class WiserZigbeeCard
     const nodes = this.visibleData?.nodes ?? [];
     const measure = ctx ?? document.createElement("canvas").getContext("2d");
     const positions = this.network.getPositions();
+    const scale = nodes.some((node) => node.connection_type === "cloud")
+      ? this.network.getScale()
+      : 1;
     const keys = new Set(
       nodes
         .filter((node) => node.group === "Area")
@@ -740,7 +765,11 @@ export class WiserZigbeeCard
     );
     const grouped = new Map([...keys].map((key) => [key, [] as ZigbeeNode[]]));
     for (const node of nodes) {
-      if (node.group === "Controller" || node.group === "HomeAssistant")
+      if (
+        node.group === "Controller" ||
+        node.group === "HomeAssistant" ||
+        node.group === "Cloud"
+      )
         continue;
       grouped.get(node.area_id ?? "")?.push(node);
     }
@@ -750,10 +779,11 @@ export class WiserZigbeeCard
         : areaDeviceMapLabel(node);
     const cacheKey = [
       this.orientation,
+      scale,
       this.areaDrag ? "drag" : "idle",
       ...nodes.map((node) => {
         const position = positions[node.id];
-        return `${node.id}:${node.group}:${this.restoredAreaHeaders.has(node.id)}:${node.area_id ?? ""}:${position?.x ?? ""}:${position?.y ?? ""}:${label(node)}`;
+        return `${node.id}:${node.group}:${node.connection_type ?? ""}:${this.restoredAreaHeaders.has(node.id)}:${node.area_id ?? ""}:${position?.x ?? ""}:${position?.y ?? ""}:${label(node)}`;
       }),
     ].join("|");
     if (this.areaBoundsCache?.key === cacheKey)
@@ -770,6 +800,12 @@ export class WiserZigbeeCard
           top: position.y - 32,
           bottom: position.y + 60,
         };
+        // The cloud badge is a fixed 30×26 CSS-pixel overlay next to the icon.
+        // Convert its extent to graph coordinates, including when zoomed out.
+        if (node.connection_type === "cloud") {
+          box.right = Math.max(box.right, position.x + 34 + 30 / scale);
+          box.bottom = Math.max(box.bottom, position.y - 32 + 26 / scale);
+        }
         if (!measure) return box;
         const text = label(node);
         // Image bounds can omit labels before vis has drawn them. Measure
@@ -856,6 +892,21 @@ export class WiserZigbeeCard
   }
   private batteryLevels(): TemplateResult {
     return html`<div class="battery-levels">
+      ${(this.visibleData?.nodes ?? [])
+        .filter((node) => node.connection_type === "cloud")
+        .map(
+          (node) =>
+            html`<span
+              class="battery-level cloud-badge"
+              data-node=${node.id}
+              title=${this.t("card.cloud")}
+              aria-label=${this.t("card.cloud")}
+              ><ha-icon
+                .icon=${"mdi:cloud-outline"}
+                aria-hidden="true"
+              ></ha-icon
+            ></span>`,
+        )}
       ${(this.visibleData?.nodes ?? []).map((node) => {
         if (!this.config?.show_battery_levels && this.hoveredDevice !== node.id)
           return "";
@@ -877,16 +928,12 @@ export class WiserZigbeeCard
     </div>`;
   }
   private positionBatteryLevels(): void {
-    if (
-      !this.network ||
-      (!this.config?.show_battery_levels && this.hoveredDevice === undefined)
-    )
-      return;
+    if (!this.network) return;
     const positions = this.network.getPositions();
     const scale = this.network.getScale();
     const map = this.shadowRoot?.getElementById("zigbee-network");
     this.shadowRoot
-      ?.querySelectorAll<HTMLElement>(".battery-level")
+      ?.querySelectorAll?.<HTMLElement>(".battery-level")
       .forEach((badge) => {
         const position = positions[Number(badge.dataset.node)];
         badge.hidden = !position;
@@ -1654,34 +1701,42 @@ export class WiserZigbeeCard
       ["network.ip", attrs?.wifi_ip ?? attrs?.wifi_IP],
     ];
     const rows: [string, unknown][] =
-      node.group === "HomeAssistant"
-        ? networkRows
-        : node.group === "Controller"
-          ? [
-              ["zigbee.type", node.group],
-              ["zigbee.node", node.id],
-              ["zigbee.channel", attrs?.zigbee_channel],
-              ...networkRows,
-            ]
-          : [
-              ["zigbee.type", node.group],
-              ["zigbee.node", node.id],
-              ["zigbee.parent", parent],
-              ["zigbee.channel", attrs?.zigbee_channel],
-              ["zigbee.signal", quality],
-              [
-                "zigbee.device_rssi",
-                deviceSignal.rssi == null
-                  ? undefined
-                  : `${deviceSignal.rssi} dBm`,
-              ],
-              ["zigbee.device_lqi", deviceSignal.lqi],
-              [
-                "zigbee.hub_rssi",
-                hubSignal.rssi == null ? undefined : `${hubSignal.rssi} dBm`,
-              ],
-              ["zigbee.hub_lqi", hubSignal.lqi],
-            ];
+      node.connection_type || node.group === "Cloud"
+        ? [
+            ["zigbee.type", node.group],
+            [
+              "card.cloud",
+              localizeSignal(node.connection_label ?? "Unknown", this.hass),
+            ],
+          ]
+        : node.group === "HomeAssistant" || node.group === "Cloud"
+          ? networkRows
+          : node.group === "Controller"
+            ? [
+                ["zigbee.type", node.group],
+                ["zigbee.node", node.id],
+                ["zigbee.channel", attrs?.zigbee_channel],
+                ...networkRows,
+              ]
+            : [
+                ["zigbee.type", node.group],
+                ["zigbee.node", node.id],
+                ["zigbee.parent", parent],
+                ["zigbee.channel", attrs?.zigbee_channel],
+                ["zigbee.signal", quality],
+                [
+                  "zigbee.device_rssi",
+                  deviceSignal.rssi == null
+                    ? undefined
+                    : `${deviceSignal.rssi} dBm`,
+                ],
+                ["zigbee.device_lqi", deviceSignal.lqi],
+                [
+                  "zigbee.hub_rssi",
+                  hubSignal.rssi == null ? undefined : `${hubSignal.rssi} dBm`,
+                ],
+                ["zigbee.hub_lqi", hubSignal.lqi],
+              ];
     return html`<div class="zigbee-details" aria-live="polite">
       ${rows
         .filter(([, value]) => value !== undefined && value !== null)
@@ -1915,7 +1970,10 @@ export class WiserZigbeeCard
           <p>
             ${localizeCount(
               "devices",
-              nodes.filter((node) => node.group !== "HomeAssistant").length,
+              nodes.filter(
+                (node) =>
+                  node.group !== "HomeAssistant" && node.group !== "Cloud",
+              ).length,
               this.hass,
             )}
             <span>·</span> ${localizeCount(
@@ -2221,6 +2279,12 @@ export class WiserZigbeeCard
         --ha-tooltip-border-radius,
         var(--ha-border-radius-md, 4px)
       );
+    }
+    .cloud-badge {
+      background: transparent;
+      box-sizing: border-box;
+      width: 30px;
+      height: 26px;
     }
     .battery-level ha-icon {
       --mdc-icon-size: 18px;

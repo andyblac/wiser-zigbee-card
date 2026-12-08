@@ -92,6 +92,9 @@ const { WiserZigbeeCard } = load("src/wiser-zigbee-card.ts", {
   "./fit": load("src/fit.ts"),
   "./link-labels": load("src/link-labels.ts"),
   "./device-info": { deviceInfoEntity: async () => "sensor.office_signal" },
+  "./cloud-link": load("src/cloud-link.ts", {
+    "./home-assistant-link": load("src/home-assistant-link.ts"),
+  }),
   "./home-assistant-link": load("src/home-assistant-link.ts"),
 });
 (async () => {
@@ -1180,7 +1183,7 @@ const { WiserZigbeeCard } = load("src/wiser-zigbee-card.ts", {
     edges: [],
   };
   const badgeCount = () =>
-    batteryCard.batteryLevels().values[0].filter(Boolean).length;
+    batteryCard.batteryLevels().values[1].filter(Boolean).length;
   assert.equal(badgeCount(), 0, "Hidden until hover by default");
   batteryCard.hoveredDevice = 2;
   assert.equal(badgeCount(), 1);
@@ -1211,6 +1214,46 @@ const { WiserZigbeeCard } = load("src/wiser-zigbee-card.ts", {
   batteryCard.positionBatteryLevels();
   assert.equal(badge.style.left, "40px");
   assert.equal(badge.style.top, "0px");
+  const cloudAreaCard = new WiserZigbeeCard();
+  cloudAreaCard.config = { group_by: "area", orientation: "horizontal" };
+  cloudAreaCard.mapData = {
+    nodes: [
+      { id: -10, group: "Area", label: "Garage", area_id: "garage" },
+      {
+        id: -20,
+        group: "EVSE",
+        label: "Charger",
+        area_id: "garage",
+        connection_type: "cloud",
+      },
+    ],
+    edges: [],
+  };
+  let cloudScale = 1;
+  cloudAreaCard.network = {
+    getScale: () => cloudScale,
+    getPositions: () => ({ [-10]: { x: 0, y: -110 }, [-20]: { x: 0, y: 0 } }),
+  };
+  const smallMeasure = {
+    save() {},
+    restore() {},
+    measureText: () => ({ width: 10 }),
+  };
+  const atFullScale = cloudAreaCard.areaBounds(smallMeasure)[0];
+  assert.ok(
+    atFullScale.right >= 34 + 30 + 18,
+    "Room contains cloud badge and padding",
+  );
+  cloudScale = 0.2;
+  const zoomedOut = cloudAreaCard.areaBounds(smallMeasure)[0];
+  assert.ok(
+    zoomedOut.right >= 34 + 30 / cloudScale + 18,
+    "Fixed-size badge remains inside room after zoom",
+  );
+  assert.ok(
+    zoomedOut.right > atFullScale.right,
+    "Zoom invalidates area bounds cache",
+  );
   const beforeFile = pasteCard.config;
   await pasteCard.importLayout({ size: 5, text: async () => "broken" });
   assert.equal(pasteCard.config, beforeFile);

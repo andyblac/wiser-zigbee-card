@@ -4,6 +4,7 @@ export function disconnectedDevice(device: node, data: zigbeeData): boolean {
   if (
     device.group === "Controller" ||
     device.group === "HomeAssistant" ||
+    device.group === "Cloud" ||
     device.group === "Area"
   )
     return false;
@@ -112,6 +113,7 @@ export function sharedAreaDeviceIds(nodes: node[]): Set<number> {
     if (
       device.group === "Controller" ||
       device.group === "HomeAssistant" ||
+      device.group === "Cloud" ||
       device.group === "Area"
     )
       continue;

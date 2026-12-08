@@ -9,7 +9,9 @@ export function areaGraph(data: zigbeeData, unassigned: string): zigbeeData {
       nodes
         .filter(
           (node) =>
-            node.group !== "Controller" && node.group !== "HomeAssistant",
+            node.group !== "Controller" &&
+            node.group !== "HomeAssistant" &&
+            node.group !== "Cloud",
         )
         .map((node) => node.area_id ?? ""),
     ),
@@ -20,6 +22,7 @@ export function areaGraph(data: zigbeeData, unassigned: string): zigbeeData {
       (node) =>
         node.group !== "Controller" &&
         node.group !== "HomeAssistant" &&
+        node.group !== "Cloud" &&
         (node.area_id ?? "") === key,
     );
     let hash = 2166136261;
@@ -49,6 +52,7 @@ export function visibleAreaGraph(
     (node) =>
       node.group === "Controller" ||
       node.group === "HomeAssistant" ||
+      node.group === "Cloud" ||
       node.group === "Area" ||
       !collapsed.has(node.area_id ?? ""),
   );
@@ -123,6 +127,7 @@ export function anchorMissingAreaHeaders(
         node.group !== "Area" &&
         node.group !== "Controller" &&
         node.group !== "HomeAssistant" &&
+        node.group !== "Cloud" &&
         (node.area_id ?? "") === (header.area_id ?? ""),
     );
     if (!members.some((node) => positioned.has(node.id))) continue;

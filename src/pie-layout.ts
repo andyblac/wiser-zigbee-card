@@ -201,6 +201,7 @@ export function arrangePie(
                     node.id !== leaf.id &&
                     (node.group === "Controller" ||
                       node.group === "HomeAssistant" ||
+                      node.group === "Cloud" ||
                       children.has(node.id) ||
                       node.area_id === leaf.area_id) &&
                     overlaps(candidate, bounds(node)),
@@ -232,6 +233,7 @@ export function arrangePie(
       (node) =>
         node.group !== "Controller" &&
         node.group !== "HomeAssistant" &&
+        node.group !== "Cloud" &&
         (node.area_id ?? "") === (header.area_id ?? ""),
     );
     nodes.push({

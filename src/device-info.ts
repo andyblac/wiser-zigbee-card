@@ -19,6 +19,8 @@ export async function deviceInfoEntity(
   node: ZigbeeNode,
   configuredHub?: string,
 ): Promise<string | undefined> {
+  if (node.connection_type === "cloud") return node.entity_id;
+  if (node.group === "Cloud") return undefined;
   const hub =
     configuredHub || (await hass.callWS<string[]>({ type: "wiser/hubs" }))[0];
   if (!hub) return undefined;

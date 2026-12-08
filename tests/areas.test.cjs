@@ -111,6 +111,52 @@ const hass = {
   assert.equal(b.nodes[1].battery_entity_id, "sensor.b_battery");
   assert.equal(b.nodes[1].device_name, "Office Thermostat");
   assert.equal(calls, 3, "Registry data is shared across hub refreshes");
+  devices.push({
+    id: "charger-a",
+    identifiers: [["wiser", "A device -21"]],
+    area_id: "kitchen",
+    name: "Charger",
+  });
+  devices.push({
+    id: "charger-b",
+    identifiers: [["wiser", "B device -21"]],
+    area_id: "office",
+    name: "Other charger",
+  });
+  for (const hub of ["a", "b"]) {
+    entities.push({
+      entity_id: `switch.charger_${hub}`,
+      device_id: `charger-${hub}`,
+      platform: "wiser",
+    });
+    hass.states[`switch.charger_${hub}`] = {
+      state: hub === "a" ? "off" : "unavailable",
+      attributes: {},
+    };
+  }
+  const cloudGraph = {
+    nodes: [
+      {
+        id: -1000000000021,
+        group: "EVSE",
+        label: "Charger",
+        device_id: -21,
+        connection_type: "cloud",
+      },
+    ],
+    edges: [],
+  };
+  const cloudA = await withDeviceAreas(hass, cloudGraph, "A");
+  const cloudB = await withDeviceAreas(hass, cloudGraph, "B");
+  assert.equal(cloudA.nodes[0].entity_id, "switch.charger_a");
+  assert.equal(cloudA.nodes[0].area_id, "kitchen");
+  assert.equal(
+    cloudA.nodes[0].connection_label,
+    "Unknown",
+    "Charging disabled does not mean offline",
+  );
+  assert.equal(cloudB.nodes[0].entity_id, "switch.charger_b");
+  assert.equal(cloudB.nodes[0].connection_label, "Offline");
   console.log("HA area assignment and hub isolation passed.");
 })().catch((error) => {
   console.error(error);

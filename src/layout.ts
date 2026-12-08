@@ -123,6 +123,7 @@ export function arrangeNetwork(
       (node) =>
         node.group !== "Controller" &&
         node.group !== "HomeAssistant" &&
+        node.group !== "Cloud" &&
         (node.area_id ?? "") === (header.area_id ?? ""),
     );
     nodes.push({

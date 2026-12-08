@@ -9,7 +9,10 @@ export function separateAreas(
 ): void {
   const groups = new Map<string, MapNode[]>();
   for (const node of nodes.filter(
-    (node) => node.group !== "Controller" && node.group !== "HomeAssistant",
+    (node) =>
+      node.group !== "Controller" &&
+      node.group !== "HomeAssistant" &&
+      node.group !== "Cloud",
   )) {
     const key = node.area_id ?? "";
     groups.set(key, [...(groups.get(key) ?? []), node]);
@@ -107,7 +110,8 @@ export function separateAreas(
             nodes.some(
               (node) =>
                 (node.group === "Controller" ||
-                  node.group === "HomeAssistant") &&
+                  node.group === "HomeAssistant" ||
+                  node.group === "Cloud") &&
                 overlap(shifted, boxes([node])) > 0,
             )
           )
