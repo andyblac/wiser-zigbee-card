@@ -1,3 +1,4 @@
+import { formatNumber, NumberFormat, TimeFormat } from "custom-card-helpers";
 import enUS from "./languages/en-US.json";
 import enGB from "./languages/en-GB.json";
 import de from "./languages/de.json";
@@ -13,7 +14,7 @@ import sv from "./languages/sv.json";
 
 export interface TranslationContext {
   language?: string;
-  locale?: { language?: string };
+  locale?: { language?: string; number_format?: NumberFormat };
   localize?: (key: string, ...args: any[]) => string | undefined;
 }
 export type SupportedLanguage = keyof typeof languages;
@@ -61,19 +62,23 @@ const nativeKeys: Record<string, string> = {
   "editor.vertical":
     "ui.panel.lovelace.editor.card.tile.content_layout_options.vertical",
   "signal.unknown": "state.default.unknown",
+  "signal.online": "component.wiser.entity.sensor.signal.state.online",
+  "signal.no_signal": "component.wiser.entity.sensor.signal.state.no_signal",
+  "signal.poor": "component.wiser.entity.sensor.signal.state.poor",
+  "signal.medium": "component.wiser.entity.sensor.signal.state.medium",
+  "signal.good": "component.wiser.entity.sensor.signal.state.good",
+  "signal.very_good": "component.wiser.entity.sensor.signal.state.very_good",
 };
 // These settings-panel translations may not be loaded on a dashboard.
 // Keep local text only for these known gaps and card-specific wording.
 const optionalNativeKeys: Record<string, string> = {
   "zigbee.type": "ui.panel.config.zha.visualization.device_type",
   "card.unassigned_area": "ui.panel.config.automation.editor.unassigned",
-  "signal.medium": "ui.panel.config.matter.visualization.strength.medium",
   "common.version": "ui.panel.config.zwave_js.visualization.version",
   "card.empty": "ui.panel.config.zha.groups.no_devices_found",
   "card.unknown_device":
     "ui.panel.config.integrations.config_entry.unknown_via_device",
   "signal.connected": "ui.panel.config.serial.connected",
-  "signal.online": "ui.panel.config.zha.configuration_page.status_online",
   "signal.offline": "ui.panel.config.zha.configuration_page.status_offline",
   "network.wifi_quality": "ui.panel.config.network.supervisor.signal_strength",
   "network.ip": "ui.panel.config.network.supervisor.ip",
@@ -124,6 +129,29 @@ export function localize(
     String(values[name] ?? token),
   );
 }
+/** Use HA-compatible number formatting without maintaining locale rules here. */
+export function formatNumberForHass(
+  hass: TranslationContext | undefined,
+  value: number,
+  options: Intl.NumberFormatOptions = {},
+): string {
+  const locale = {
+    language: hass?.locale?.language || hass?.language || languageFor(hass),
+    number_format: hass?.locale?.number_format ?? NumberFormat.language,
+    time_format: TimeFormat.system,
+  };
+  // HA's no-format mode bypasses Intl; preserve percentage scaling and its unit.
+  if (
+    locale.number_format === NumberFormat.none &&
+    options.style === "percent"
+  ) {
+    return (
+      formatNumber(value * 100, locale, { ...options, style: "decimal" }) + "%"
+    );
+  }
+  return formatNumber(value, locale, options);
+}
+
 export function localizeCount(
   kind: "devices" | "connections",
   count: number,
@@ -133,7 +161,7 @@ export function localizeCount(
   const plural =
     new Intl.PluralRules(language).select(count) === "one" ? "one" : "other";
   return localize(`card.${kind}_${plural}`, hass, {
-    count: new Intl.NumberFormat(language).format(count),
+    count: formatNumberForHass(hass, count),
   });
 }
 // Preserve the reported Wiser category; native translations only replace its wording,
@@ -158,20 +186,32 @@ export function localizeSignal(
       unknown: "unknown",
     } as Record<string, string>
   )[match[1].replace(/[\s_-]/g, "").toLowerCase()];
-  return key ? localize(`signal.${key}`, hass) + (match[2] || "") : label;
+  const percentage = signalPercentage(label, hass, false);
+  const suffix = percentage === undefined ? match[2] || "" : ` (${percentage})`;
+  return key ? (localize(`signal.${key}`, hass) || match[1]) + suffix : label;
+}
+
+function signalPercentage(
+  label: string,
+  hass?: TranslationContext,
+  compact = true,
+): string | undefined {
+  const percent = label.match(/\(([\d.,]+)%\)\s*$/);
+  if (!percent) return undefined;
+  const value = Number(percent[1].replace(",", "."));
+  if (!Number.isFinite(value) || value < 0 || value > 100) return undefined;
+  return formatNumberForHass(hass, value / 100, {
+    style: "percent",
+    // Detailed labels retain reported precision; compact badges use one decimal.
+    maximumFractionDigits: compact
+      ? 1
+      : Math.min(20, percent[1].split(/[.,]/)[1]?.length || 0),
+  });
 }
 
 export function compactSignal(
   label: string,
   hass?: TranslationContext,
 ): string {
-  const percent = label.match(/\(([\d.,]+)%\)\s*$/);
-  if (!percent) return localizeSignal(label, hass);
-  const value = Number(percent[1].replace(",", "."));
-  if (!Number.isFinite(value) || value < 0 || value > 100)
-    return localizeSignal(label, hass);
-  return new Intl.NumberFormat(languageFor(hass), {
-    style: "percent",
-    maximumFractionDigits: 1,
-  }).format(value / 100);
+  return signalPercentage(label, hass) ?? localizeSignal(label, hass);
 }

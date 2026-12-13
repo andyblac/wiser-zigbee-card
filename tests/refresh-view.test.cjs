@@ -91,13 +91,75 @@ const { WiserZigbeeCard } = load("src/wiser-zigbee-card.ts", {
   "./areas": { withDeviceAreas: async (_, data) => data },
   "./fit": load("src/fit.ts"),
   "./link-labels": load("src/link-labels.ts"),
-  "./device-info": { deviceInfoEntity: async () => "sensor.office_signal" },
+  "./device-info": { ...load("src/device-info.ts"), deviceInfoEntity: async () => "sensor.office_signal" },
   "./cloud-link": load("src/cloud-link.ts", {
     "./home-assistant-link": load("src/home-assistant-link.ts"),
   }),
   "./home-assistant-link": load("src/home-assistant-link.ts"),
 });
 (async () => {
+  const nativeLabels = new WiserZigbeeCard();
+  nativeLabels.requestUpdate = () => {};
+  let draws = 0;
+  nativeLabels.network = {};
+  nativeLabels.drawNetwork = () => {
+    draws++;
+  };
+  for (const language of [
+    "en-US",
+    "en-GB",
+    "da",
+    "de",
+    "es",
+    "fi",
+    "fr",
+    "hu",
+    "nb",
+    "nl",
+    "pt",
+    "sv",
+  ]) {
+    let loads = 0;
+    nativeLabels.hass = {
+      language,
+      loadBackendTranslation: async (category, integrations) => {
+        loads++;
+        assert.equal(category, "entity");
+        assert.deepEqual(Array.from(integrations), ["wiser"]);
+        return (key) => `${language}: ${key}`;
+      },
+    };
+    nativeLabels.loadSignalTranslations();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(
+      nativeLabels.hass.localize(
+        "component.wiser.entity.sensor.signal.state.good",
+      ),
+      `${language}: component.wiser.entity.sensor.signal.state.good`,
+    );
+    nativeLabels.loadSignalTranslations();
+    assert.equal(loads, 1);
+  }
+  assert.equal(draws, 12);
+  let resolveOld;
+  nativeLabels.hass = {
+    language: "de",
+    loadBackendTranslation: () =>
+      new Promise((resolve) => {
+        resolveOld = resolve;
+      }),
+  };
+  nativeLabels.loadSignalTranslations();
+  nativeLabels.hass = {
+    language: "fr",
+    loadBackendTranslation: async () => () => "French",
+  };
+  nativeLabels.loadSignalTranslations();
+  await new Promise((resolve) => setImmediate(resolve));
+  resolveOld(() => "Stale German");
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(nativeLabels.hass.localize("test"), "French");
+
   const card = new WiserZigbeeCard();
   card.hass = { language: "en-GB" };
   card.config = { hub: "test" };
@@ -1164,10 +1226,58 @@ const { WiserZigbeeCard } = load("src/wiser-zigbee-card.ts", {
   assert.deepEqual(pasteCard.areaPositions, {});
   assert.deepEqual(pasteCard.config.layout_data, pasted.layout_data);
 
+  const detailsCard = new WiserZigbeeCard();
+  const signalState = {
+    entity_id: "sensor.signal",
+    state: "very_good",
+    attributes: {
+      displayed_signal_strength: "very_good",
+      wifi_strength: -62.5,
+      wifi_strength_percent: 52.5,
+    },
+  };
+  detailsCard.selectedEntity = "sensor.signal";
+  for (const language of [
+    "da",
+    "de",
+    "en-GB",
+    "en-US",
+    "es",
+    "fi",
+    "fr",
+    "hu",
+    "nb",
+    "nl",
+    "pt",
+    "sv",
+  ]) {
+    const seen = [];
+    detailsCard.hass = {
+      locale: { language },
+      states: { "sensor.signal": signalState },
+      formatEntityAttributeValue: (source, key, value) => {
+        assert.equal(source, signalState);
+        seen.push(key);
+        return `${language}: native ${key}`;
+      },
+    };
+    const details = JSON.stringify(
+      detailsCard.renderZigbeeDetails({ id: 1, group: "Controller" }),
+    );
+    for (const key of [
+      "displayed_signal_strength",
+      "wifi_strength",
+      "wifi_strength_percent",
+    ]) {
+      assert.ok(seen.includes(key));
+      assert.ok(details.includes(`${language}: native ${key}`));
+    }
+  }
   const batteryCard = new WiserZigbeeCard();
   batteryCard.config = {};
   batteryCard.hass = {
     language: "en-US",
+    formatEntityState: (state) => `HA battery: ${state.state}%`,
     states: {
       "sensor.battery": {
         state: "42",
@@ -1187,13 +1297,17 @@ const { WiserZigbeeCard } = load("src/wiser-zigbee-card.ts", {
   assert.equal(badgeCount(), 0, "Hidden until hover by default");
   batteryCard.hoveredDevice = 2;
   assert.equal(badgeCount(), 1);
-  assert.ok(JSON.stringify(batteryCard.batteryLevels()).includes("42%"));
+  assert.ok(
+    JSON.stringify(batteryCard.batteryLevels()).includes("HA battery: 42%"),
+  );
   batteryCard.hoveredDevice = undefined;
   assert.equal(badgeCount(), 0);
   batteryCard.config.show_battery_levels = true;
   assert.equal(badgeCount(), 1, "Always show valid battery devices only");
   batteryCard.hass.states["sensor.battery"].state = "0";
-  assert.ok(JSON.stringify(batteryCard.batteryLevels()).includes("0%"));
+  assert.ok(
+    JSON.stringify(batteryCard.batteryLevels()).includes("HA battery: 0%"),
+  );
   batteryCard.hass.states["sensor.battery"].state = "unavailable";
   assert.equal(badgeCount(), 0);
   const badge = {

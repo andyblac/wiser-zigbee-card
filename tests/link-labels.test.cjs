@@ -46,7 +46,13 @@ const { compactSignal, localizeSignal } = require("./load-ts.cjs")(
 );
 assert.equal(compactSignal("Very Good (92%)", { language: "en-GB" }), "92%");
 assert.equal(
-  localizeSignal("Very Good (92%)", { language: "en-GB" }),
+  localizeSignal("Very Good (92%)", {
+    language: "en-GB",
+    localize: (key) =>
+      key === "component.wiser.entity.sensor.signal.state.very_good"
+        ? "Very good"
+        : undefined,
+  }),
   "Very good (92%)",
 );
 console.log(

@@ -6,12 +6,22 @@ const {
   languageFor,
   localizeCount,
   localizeSignal,
+  compactSignal,
   requiredTranslationFragments,
 } = load("src/localize/localize.ts");
 assert.deepEqual([...requiredTranslationFragments].sort(), [
   "config",
   "lovelace",
 ]);
+const signalHass = (language, values = {}) => ({
+  language,
+  localize: (key) => {
+    const state = key.split(".").at(-1);
+    return key.startsWith("component.wiser.entity.sensor.signal.state.")
+      ? values[state] || `HA ${state}`
+      : undefined;
+  },
+});
 const supported = [
   "en-US",
   "en-GB",
@@ -104,13 +114,22 @@ assert.equal(
   "2 connexions",
 );
 assert.equal(
-  localizeSignal("Very Good (92%)", { language: "de" }),
-  "Sehr gut (92%)",
+  localizeSignal(
+    "Very Good (92%)",
+    signalHass("de", { very_good: "Sehr gut" }),
+  ),
+  `Sehr gut (${new Intl.NumberFormat("de", { style: "percent" }).format(0.92)})`,
 );
-assert.equal(localizeSignal("NoSignal", { language: "fr" }), "Aucun signal");
 assert.equal(
-  localizeSignal("Very Good (92%)", { language: "hu" }),
-  "Nagyon jó (92%)",
+  localizeSignal("NoSignal", signalHass("fr", { no_signal: "Aucun signal" })),
+  "Aucun signal",
+);
+assert.equal(
+  localizeSignal(
+    "Very Good (92%)",
+    signalHass("hu", { very_good: "Nagyon jó" }),
+  ),
+  `Nagyon jó (${new Intl.NumberFormat("hu", { style: "percent" }).format(0.92)})`,
 );
 assert.equal(
   localizeSignal("Custom device text", { language: "de" }),
@@ -142,7 +161,7 @@ for (const [key, nativeKey] of Object.entries({
   "card.unknown_device":
     "ui.panel.config.integrations.config_entry.unknown_via_device",
   "signal.connected": "ui.panel.config.serial.connected",
-  "signal.online": "ui.panel.config.zha.configuration_page.status_online",
+  "signal.online": "component.wiser.entity.sensor.signal.state.online",
   "signal.offline": "ui.panel.config.zha.configuration_page.status_offline",
   "signal.unknown": "state.default.unknown",
 })) {
@@ -199,7 +218,7 @@ const auditedKeys = {
     "ui.panel.lovelace.editor.condition-editor.visibility_status.invalid.headline",
   "zigbee.type": "ui.panel.config.zha.visualization.device_type",
   "card.unassigned_area": "ui.panel.config.automation.editor.unassigned",
-  "signal.medium": "ui.panel.config.matter.visualization.strength.medium",
+  "signal.medium": "component.wiser.entity.sensor.signal.state.medium",
   "network.wifi_quality": "ui.panel.config.network.supervisor.signal_strength",
   "network.ip": "ui.panel.config.network.supervisor.ip",
 };
@@ -225,8 +244,8 @@ for (const dictionary of Object.values(dictionaries)) {
   }
 }
 assert.equal(
-  localizeSignal("Medium (50%)", { language: "de" }),
-  "Mittel (50%)",
+  localizeSignal("Medium (50%)", signalHass("de", { medium: "Mittel" })),
+  `Mittel (${new Intl.NumberFormat("de", { style: "percent" }).format(0.5)})`,
 );
 assert.equal(
   localizeSignal("Medium", {
@@ -244,7 +263,20 @@ for (const [reported, shown] of Object.entries({
   NoSignal: "No signal",
   Online: "Online",
 })) {
-  assert.equal(localizeSignal(reported, { language: "en-GB" }), shown);
+  assert.equal(
+    localizeSignal(
+      reported,
+      signalHass("en-GB", {
+        very_good: "Very good",
+        good: "Good",
+        medium: "Medium",
+        poor: "Poor",
+        no_signal: "No signal",
+        online: "Online",
+      }),
+    ),
+    shown,
+  );
 }
 
 for (const language of supported) {
@@ -272,4 +304,75 @@ for (const language of supported) {
   }
 }
 
-assert.equal(localizeSignal("very_good", {language:"fr"}), localizeSignal("VeryGood", {language:"fr"}));
+assert.equal(
+  localizeSignal("very_good", signalHass("fr")),
+  localizeSignal("VeryGood", signalHass("fr")),
+);
+
+const nativeHelpers = require("custom-card-helpers");
+for (const language of supported)
+  for (const preference of [
+    "language",
+    "system",
+    "comma_decimal",
+    "decimal_comma",
+    "space_comma",
+    "none",
+  ]) {
+    const hass = { locale: { language, number_format: preference } };
+    const locale = {
+      language,
+      number_format: preference,
+      time_format: "system",
+    };
+    const count = nativeHelpers.formatNumber(1234, locale);
+    assert.ok(localizeCount("devices", 1234, hass).includes(count));
+    assert.ok(localizeCount("connections", 1234, hass).includes(count));
+    const percentage =
+      preference === "none"
+        ? "45.5%"
+        : nativeHelpers.formatNumber(0.455, locale, {
+            style: "percent",
+            maximumFractionDigits: 1,
+          });
+    assert.equal(compactSignal("Good (45.5%)", hass), percentage);
+    assert.equal(
+      localizeSignal("Good (45.5%)", hass),
+      localizeSignal("Good", hass) + ` (${percentage})`,
+    );
+  }
+assert.equal(
+  localizeSignal("Custom device text", { language: "fr" }),
+  "Custom device text",
+);
+assert.equal(
+  compactSignal("Good (200%)", { language: "fr" }),
+  localizeSignal("Good (200%)", { language: "fr" }),
+);
+console.log(
+  "HA number preferences apply to counts and calculated percentages in all 12 languages.",
+);
+
+assert.equal(
+  localizeSignal("Good (45.567%)", { language: "fr" }),
+  localizeSignal("Good", { language: "fr" }) +
+    ` (${new Intl.NumberFormat("fr", { style: "percent", maximumFractionDigits: 3 }).format(0.45567)})`,
+);
+
+for (const language of supported) {
+  for (const state of [
+    "online",
+    "no_signal",
+    "poor",
+    "medium",
+    "good",
+    "very_good",
+  ]) {
+    const key = `signal.${state}`;
+    assert.equal(Object.hasOwn(dictionaries[language], key), false);
+    assert.equal(localize(key, signalHass(language)), `HA ${state}`);
+  }
+}
+console.log(
+  "Signal quality wording comes from Wiser native HA entity translations, with no duplicate panel entries.",
+);

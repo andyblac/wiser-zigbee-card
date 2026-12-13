@@ -1,5 +1,11 @@
+import type { HomeAssistant } from "custom-card-helpers";
 import { withCloudLinks, CLOUD_NODE_IMAGE } from "./cloud-link";
-import { deviceBatteryLevel, batteryIcon, batteryColor } from "./battery";
+import {
+  deviceBatteryLevel,
+  deviceBatteryLabel,
+  batteryIcon,
+  batteryColor,
+} from "./battery";
 import { buttonConfirmation } from "./action-confirmation";
 import { exportSettings, importSettings } from "./settings-transfer";
 import { MapMagnifier } from "./map-magnifier";
@@ -60,6 +66,7 @@ import { SubscribeMixin } from "./components/subscribe-mixin";
 import {
   localize,
   localizeCount,
+  formatNumberForHass,
   localizeSignal,
   compactSignal,
   languageFor,
@@ -144,6 +151,8 @@ export class WiserZigbeeCard
   private textColor = "";
   private statusPalette = "";
   private displayLanguage = "";
+  private displayNumberFormat?: string;
+  private signalTranslationsLanguage?: string;
   private appearanceState = "";
   private tooltipBackground = "#fff";
   private tooltipForeground = "#273448";
@@ -167,6 +176,7 @@ export class WiserZigbeeCard
       | undefined;
     return JSON.stringify([
       languageFor(this.hass),
+      this.hass?.locale?.number_format,
       this.themeMode,
       this.hass?.selectedTheme ?? "",
       themes?.default_theme ?? "",
@@ -364,8 +374,40 @@ export class WiserZigbeeCard
     this.initialLayoutView = undefined;
     this.savedLayoutView = undefined;
   }
+  private loadSignalTranslations(): void {
+    const hass = this.hass as HomeAssistant & {
+      loadBackendTranslation?: (
+        category: string,
+        integrations: string[],
+      ) => Promise<((key: string, ...args: any[]) => string) | void>;
+    };
+    const language = hass?.locale?.language || hass?.language;
+    if (
+      !hass?.loadBackendTranslation ||
+      language === this.signalTranslationsLanguage
+    )
+      return;
+    this.signalTranslationsLanguage = language;
+    // Wiser owns these protocol states in its HA entity translations, not the panel.
+    void hass
+      .loadBackendTranslation("entity", ["wiser"])
+      .then((localize) => {
+        if (language !== (this.hass?.locale?.language || this.hass?.language))
+          return;
+        if (typeof localize === "function")
+          this.hass = { ...this.hass!, localize };
+        this.requestUpdate();
+        if (this.network) this.drawNetwork(true);
+      })
+      .catch((error) => {
+        if (this.signalTranslationsLanguage === language)
+          this.signalTranslationsLanguage = undefined;
+        console.error("Unable to load Wiser signal entity translations", error);
+      });
+  }
   protected updated(changed: PropertyValues): void {
     super.updated(changed);
+    if (changed.has("hass")) this.loadSignalTranslations();
     this.positionBatteryLevels();
     if (changed.has("zigbeeData") || changed.has("config"))
       this.positionAreaIcons();
@@ -382,7 +424,8 @@ export class WiserZigbeeCard
       if (
         color !== this.textColor ||
         signalPalette(getComputedStyle(this)) !== this.statusPalette ||
-        languageFor(this.hass) !== this.displayLanguage
+        languageFor(this.hass) !== this.displayLanguage ||
+        this.hass?.locale?.number_format !== this.displayNumberFormat
       )
         this.drawNetwork(true);
       else this.appearanceState = appearance;
@@ -540,6 +583,7 @@ export class WiserZigbeeCard
     const colorLinks = mode === "links" || mode === "both";
     const colorIcons = mode === "icons" || mode === "both";
     this.displayLanguage = languageFor(this.hass);
+    this.displayNumberFormat = this.hass?.locale?.number_format;
     this.appearanceState = this.appearanceSignature();
     const sharedAreaDevices =
       this.config?.group_by === "area"
@@ -912,10 +956,7 @@ export class WiserZigbeeCard
           return "";
         const level = deviceBatteryLevel(node, this.hass);
         if (level === undefined) return "";
-        const percent = new Intl.NumberFormat(languageFor(this.hass), {
-          style: "percent",
-          maximumFractionDigits: 0,
-        }).format(level / 100);
+        const percent = deviceBatteryLabel(node, this.hass);
         return html`<span class="battery-level" data-node=${node.id}>
           <ha-icon
             .icon=${batteryIcon(level)}
@@ -1668,10 +1709,40 @@ export class WiserZigbeeCard
     });
     if (!preferencesOnly && !this.layoutStatus) confirm();
   }
+  private entityAttributeValue(
+    source: HomeAssistant["states"][string] | undefined,
+    key: string,
+    value: unknown,
+    unit = "",
+  ): string | undefined {
+    if (value === undefined || value === null) return;
+    const hass = this.hass as HomeAssistant & {
+      formatEntityAttributeValue?: (
+        state: HomeAssistant["states"][string],
+        key: string,
+        value?: unknown,
+      ) => string;
+    };
+    const native =
+      source && hass?.formatEntityAttributeValue?.(source, key, value);
+    if (
+      key === "displayed_signal_strength" &&
+      (!native || native === String(value))
+    ) {
+      return localizeSignal(String(value), this.hass);
+    }
+    const numeric = typeof value === "number" && Number.isFinite(value);
+    const display =
+      native ||
+      (numeric ? formatNumberForHass(this.hass, value) : String(value));
+    // HA formats custom Wiser attributes, but their protocol units are not in HA's unit map.
+    return display + (numeric ? unit : "");
+  }
   private renderZigbeeDetails(node: ZigbeeNode): TemplateResult {
-    const attrs = this.selectedEntity
-      ? this.hass?.states[this.selectedEntity]?.attributes
+    const source = this.selectedEntity
+      ? this.hass?.states[this.selectedEntity]
       : undefined;
+    const attrs = source?.attributes;
     const parent = this.zigbeeData?.edges.find(
       (edge) => edge.from === node.id,
     )?.to;
@@ -1684,19 +1755,31 @@ export class WiserZigbeeCard
       attrs?.controller_reception_lqi ?? attrs?.controller_reception_LQI,
     );
     const quality = attrs?.displayed_signal_strength
-      ? localizeSignal(attrs.displayed_signal_strength, this.hass)
+      ? this.entityAttributeValue(
+          source,
+          "displayed_signal_strength",
+          attrs.displayed_signal_strength,
+        )
       : undefined;
     const networkRows: [string, unknown][] = [
       ["network.connection_quality", quality],
       [
         "network.wifi_rssi",
-        attrs?.wifi_strength == null ? undefined : `${attrs.wifi_strength} dBm`,
+        this.entityAttributeValue(
+          source,
+          "wifi_strength",
+          attrs?.wifi_strength,
+          " dBm",
+        ),
       ],
       [
         "network.wifi_quality",
-        attrs?.wifi_strength_percent == null
-          ? undefined
-          : `${attrs.wifi_strength_percent}%`,
+        this.entityAttributeValue(
+          source,
+          "wifi_strength_percent",
+          attrs?.wifi_strength_percent,
+          "%",
+        ),
       ],
       ["network.ssid", attrs?.wifi_ssid ?? attrs?.wifi_SSID],
       ["network.ip", attrs?.wifi_ip ?? attrs?.wifi_IP],
@@ -1727,16 +1810,38 @@ export class WiserZigbeeCard
                 ["zigbee.signal", quality],
                 [
                   "zigbee.device_rssi",
-                  deviceSignal.rssi == null
-                    ? undefined
-                    : `${deviceSignal.rssi} dBm`,
+                  this.entityAttributeValue(
+                    source,
+                    "device_reception_rssi",
+                    deviceSignal.rssi,
+                    " dBm",
+                  ),
                 ],
-                ["zigbee.device_lqi", deviceSignal.lqi],
+                [
+                  "zigbee.device_lqi",
+                  this.entityAttributeValue(
+                    source,
+                    "device_reception_lqi",
+                    deviceSignal.lqi,
+                  ),
+                ],
                 [
                   "zigbee.hub_rssi",
-                  hubSignal.rssi == null ? undefined : `${hubSignal.rssi} dBm`,
+                  this.entityAttributeValue(
+                    source,
+                    "controller_reception_rssi",
+                    hubSignal.rssi,
+                    " dBm",
+                  ),
                 ],
-                ["zigbee.hub_lqi", hubSignal.lqi],
+                [
+                  "zigbee.hub_lqi",
+                  this.entityAttributeValue(
+                    source,
+                    "controller_reception_lqi",
+                    hubSignal.lqi,
+                  ),
+                ],
               ];
     return html`<div class="zigbee-details" aria-live="polite">
       ${rows

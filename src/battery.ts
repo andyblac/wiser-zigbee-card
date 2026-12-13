@@ -21,6 +21,22 @@ export function deviceBatteryLevel(
     : undefined;
 }
 
+/** Let HA apply the battery entity's unit, locale and display precision. */
+export function deviceBatteryLabel(
+  device: node,
+  hass?: HomeAssistant,
+): string | undefined {
+  if (deviceBatteryLevel(device, hass) === undefined) return;
+  const state = hass!.states[device.battery_entity_id!];
+  const formatter = hass as HomeAssistant & {
+    formatEntityState?: (state: HomeAssistant["states"][string]) => string;
+  };
+  return (
+    formatter.formatEntityState?.(state) ??
+    `${state.state} ${state.attributes.unit_of_measurement}`
+  );
+}
+
 export function batteryIcon(level: number): string {
   if (level >= 95) return "mdi:battery";
   if (level < 10) return "mdi:battery-outline";
