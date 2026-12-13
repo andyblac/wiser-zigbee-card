@@ -160,7 +160,7 @@ for (const [key, nativeKey] of Object.entries({
     "ui.panel.lovelace.editor.card.tile.content_layout_options.vertical",
   "card.unknown_device":
     "ui.panel.config.integrations.config_entry.unknown_via_device",
-  "signal.connected": "ui.panel.config.serial.connected",
+  "signal.connected": "ui.panel.config.cloud.account.connected",
   "signal.online": "component.wiser.entity.sensor.signal.state.online",
   "signal.offline": "ui.panel.config.zha.configuration_page.status_offline",
   "signal.unknown": "state.default.unknown",
@@ -205,7 +205,7 @@ for (const dictionary of Object.values(dictionaries)) {
 }
 assert.equal(
   localize("signal.offline", { language: "de", localize: () => undefined }),
-  "Offline",
+  "",
 );
 assert.equal(localize("card.title", { language: "fr" }), "Réseau Zigbee");
 
@@ -395,4 +395,22 @@ for (const language of supported) {
   const hass={locale:{language},localize:key=>key==='ui.sidebar.sidebar_toggle'?`${language}: native sidebar`:undefined};
   assert.equal(localize('panel.menu',hass),`${language}: native sidebar`);
   assert.equal(localize('panel.menu',{...hass}),`${language}: native sidebar`);
+}
+
+for (const [key,nativeKey] of Object.entries({
+  'zigbee.type':'ui.panel.config.zha.visualization.device_type',
+  'card.unassigned_area':'ui.panel.config.automation.editor.unassigned',
+  'common.version':'ui.panel.config.zwave_js.visualization.version',
+  'card.empty':'ui.panel.config.zha.groups.no_devices_found',
+  'card.unknown_device':'ui.panel.config.integrations.config_entry.unknown_via_device',
+  'signal.connected':'ui.panel.config.cloud.account.connected',
+  'signal.offline':'ui.panel.config.zha.configuration_page.status_offline',
+  'network.wifi_quality':'ui.panel.config.network.supervisor.signal_strength',
+  'network.ip':'ui.panel.config.network.supervisor.ip',
+})) {
+  for (const language of supported) {
+    assert.equal(Object.hasOwn(dictionaries[language],key),false);
+    assert.equal(localize(key,{locale:{language},localize:requested=>requested===nativeKey?`${language}: native label`:undefined}),`${language}: native label`);
+    assert.equal(localize(key,{locale:{language},localize:()=>undefined}),'');
+  }
 }

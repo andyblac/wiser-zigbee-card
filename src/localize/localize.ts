@@ -77,17 +77,13 @@ const nativeKeys: Record<string, string> = {
   "signal.medium": "component.wiser.entity.sensor.signal.state.medium",
   "signal.good": "component.wiser.entity.sensor.signal.state.good",
   "signal.very_good": "component.wiser.entity.sensor.signal.state.very_good",
-};
-// These settings-panel translations may not be loaded on a dashboard.
-// Keep local text only for these known gaps and card-specific wording.
-const optionalNativeKeys: Record<string, string> = {
   "zigbee.type": "ui.panel.config.zha.visualization.device_type",
   "card.unassigned_area": "ui.panel.config.automation.editor.unassigned",
   "common.version": "ui.panel.config.zwave_js.visualization.version",
   "card.empty": "ui.panel.config.zha.groups.no_devices_found",
   "card.unknown_device":
     "ui.panel.config.integrations.config_entry.unknown_via_device",
-  "signal.connected": "ui.panel.config.serial.connected",
+  "signal.connected": "ui.panel.config.cloud.account.connected",
   "signal.offline": "ui.panel.config.zha.configuration_page.status_offline",
   "network.wifi_quality": "ui.panel.config.network.supervisor.signal_strength",
   "network.ip": "ui.panel.config.network.supervisor.ip",
@@ -95,7 +91,7 @@ const optionalNativeKeys: Record<string, string> = {
 // Keep fragment loading aligned with every native key used by the card/editor.
 export const requiredTranslationFragments = [
   ...new Set(
-    Object.values({ ...nativeKeys, ...optionalNativeKeys })
+    Object.values(nativeKeys)
       .map((key) => /^ui\.panel\.([^.]+)\./.exec(key)?.[1])
       // ui.panel.app belongs to the core frontend catalogue, not a lazy panel fragment.
       .filter(
@@ -224,11 +220,11 @@ export function localize(
 ): string {
   const language = languageFor(hass);
   let translated: string | undefined;
-  const nativeKey = nativeKeys[key] || optionalNativeKeys[key];
+  const nativeKey = nativeKeys[key];
   if (nativeKey) {
     const result = nativeText(hass, nativeKey);
     if (result && result !== nativeKey) translated = result;
-    if (nativeKeys[key]) return translated ?? "";
+    return translated ?? "";
   }
   translated ||=
     (languages[language] as Record<string, string>)[key] ||
