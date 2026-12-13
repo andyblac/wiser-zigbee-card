@@ -35,7 +35,7 @@ const languages = {
 // Core and Lovelace labels are owned by HA; no local copies.
 const nativeKeys: Record<string, string> = {
   "panel.cancel": "ui.common.cancel",
-  "panel.retry": "ui.common.retry",
+  "panel.retry": "ui.panel.app.retry",
   "common.copy": "ui.common.copy",
   "common.paste": "ui.panel.lovelace.editor.card.generic.paste",
   "editor.theme_mode": "ui.panel.lovelace.editor.card.map.theme_mode",
@@ -56,7 +56,7 @@ const nativeKeys: Record<string, string> = {
   "common.close": "ui.common.close",
   "common.save": "ui.common.save",
   "common.title": "ui.panel.lovelace.editor.card.generic.title",
-  "common.loading": "ui.init.loading",
+  "common.loading": "ui.common.loading",
   "editor.horizontal":
     "ui.panel.lovelace.editor.card.tile.content_layout_options.horizontal",
   "editor.vertical":
@@ -88,7 +88,8 @@ export const requiredTranslationFragments = [
   ...new Set(
     Object.values({ ...nativeKeys, ...optionalNativeKeys })
       .map((key) => /^ui\.panel\.([^.]+)\./.exec(key)?.[1])
-      .filter((fragment): fragment is string => !!fragment),
+      // ui.panel.app belongs to the core frontend catalogue, not a lazy panel fragment.
+      .filter((fragment): fragment is string => !!fragment && fragment !== "app"),
   ),
 ];
 

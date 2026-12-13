@@ -376,3 +376,16 @@ for (const language of supported) {
 console.log(
   "Signal quality wording comes from Wiser native HA entity translations, with no duplicate panel entries.",
 );
+
+for (const language of supported) {
+  for (const [key,nativeKey] of Object.entries({
+    'panel.retry':'ui.panel.app.retry',
+    'common.loading':'ui.common.loading',
+  })) {
+    assert.equal(Object.hasOwn(dictionaries[language],key),false);
+    assert.equal(localize(key,{locale:{language},localize:requested=>{
+      assert.equal(requested,nativeKey);return `${language}: native label`;
+    }}),`${language}: native label`);
+  }
+}
+assert.ok(!requiredTranslationFragments.includes('app'),'Core frontend labels must not request an app translation fragment.');
