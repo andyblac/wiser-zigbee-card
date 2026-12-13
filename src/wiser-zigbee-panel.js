@@ -385,7 +385,12 @@ class WiserZigbeePanel extends HTMLElement {
     try {
       const Card = customElements.get("wiser-zigbee-card");
       if (Card?.panelApiVersion !== 1) {
-        throw new Error(this._t("panel.version_error"));
+        // The interface uses the user's language; the logged cause stays English.
+        throw Object.assign(new Error(this._t("panel.version_error")), {
+          cause: new Error(
+            "Wiser Zigbee requires its matching Zigbee card build",
+          ),
+        });
       }
       if (generation !== this._generation) return;
       const activeHub = config.hubs.includes(this._activeHub)

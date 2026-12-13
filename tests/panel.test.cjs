@@ -1,10 +1,10 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readFileSync } = require("node:fs");
+const { readFileSync, readdirSync } = require("node:fs");
 const { resolve } = require("node:path");
 const vm = require("node:vm");
 
-function setup(sessionStorage) {
+function setup(sessionStorage, errors = []) {
   class Element {
     constructor() {
       this.listeners = {};
@@ -55,7 +55,12 @@ function setup(sessionStorage) {
     CARD_VERSION: "test-version",
     normalizeLegacyTitle: require("./load-ts.cjs")("src/sanitize-config.ts")
       .normalizeLegacyTitle,
-    errorMessage: require("./load-ts.cjs")("src/error-message.ts").errorMessage,
+    errorMessage: (...args) => {
+      errors.push(args[1]);
+      return require("./load-ts.cjs")("src/error-message.ts").errorMessage(
+        ...args,
+      );
+    },
     requiredTranslationFragments: require("./load-ts.cjs")(
       "src/localize/localize.ts",
     ).requiredTranslationFragments,
@@ -527,4 +532,29 @@ test("legacy default titles become implicit for every hub without losing custom 
   assert.equal(panel._cardConfig("first").name, undefined);
   assert.equal(panel._cardConfig("first").layout_data.device.x, 12);
   assert.equal(panel._cardConfig("second").name, "My network");
+});
+
+test("version mismatch keeps the UI localized and its logged cause English in every language", async () => {
+  const errors = [];
+  const panel = setup(undefined, errors);
+  panel.panel = { config: { panel_id: "test", hubs: ["one"] } };
+  panel._cards[0].constructor.panelApiVersion = 0;
+  for (const file of readdirSync(
+    resolve(__dirname, "../src/localize/languages"),
+  ).filter((name) => name.endsWith(".json"))) {
+    const localize = require("./load-ts.cjs")(
+      "src/localize/localize.ts",
+    ).localize;
+    const hass = { locale: { language: file.slice(0, -5) } };
+    panel._t = (key) => localize(key, hass);
+    await panel._loadCards();
+    const message =
+      panel.shadowRoot.querySelector("main").children[0].textContent;
+    assert.equal(message, localize("panel.version_error", hass));
+    assert.equal(
+      errors.at(-1).cause.message,
+      "Wiser Zigbee requires its matching Zigbee card build",
+    );
+    assert.notEqual(errors.at(-1).message, errors.at(-1).cause.message);
+  }
 });
