@@ -57,7 +57,6 @@
   "layout.config_save_error": "Die Konfiguration dieser Karte konnte nicht gespeichert werden. Verwende den Karteneditor zum Speichern.",
   "card.magnifier": "Lupe",
   "card.lens_size": "Lupengröße",
-  "panel.menu": "Seitenleiste umschalten",
   "panel.settings": "Panel-Einstellungen",
   "panel.editor_error": "Der Editor konnte nicht geöffnet werden. Schließe den Dialog und versuche es erneut.",
   "panel.save_error": "Einstellungen konnten nicht in Home Assistant gespeichert werden. Bitte versuche es erneut.",

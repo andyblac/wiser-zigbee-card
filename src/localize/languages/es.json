@@ -57,7 +57,6 @@
   "layout.config_save_error": "No se puede guardar la configuración de esta tarjeta. Utiliza el editor de tarjetas para guardarla.",
   "card.magnifier": "Lupa",
   "card.lens_size": "Tamaño de la lupa",
-  "panel.menu": "Mostrar u ocultar la barra lateral",
   "panel.settings": "Ajustes del panel",
   "panel.editor_error": "No se puede abrir el editor. Cierra este diálogo e inténtalo de nuevo.",
   "panel.save_error": "No se pueden guardar los ajustes en Home Assistant. Inténtalo de nuevo.",

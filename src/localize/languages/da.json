@@ -57,7 +57,6 @@
   "layout.config_save_error": "Kortets konfiguration kunne ikke gemmes. Brug korteditoren til at gemme.",
   "card.magnifier": "Forstørrelsesglas",
   "card.lens_size": "Linsestørrelse",
-  "panel.menu": "Vis eller skjul sidepanel",
   "panel.settings": "Panelindstillinger",
   "panel.editor_error": "Editoren kunne ikke åbnes. Luk dialogboksen, og prøv igen.",
   "panel.save_error": "Indstillingerne kunne ikke gemmes i Home Assistant. Prøv igen.",

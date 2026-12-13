@@ -389,3 +389,10 @@ for (const language of supported) {
   }
 }
 assert.ok(!requiredTranslationFragments.includes('app'),'Core frontend labels must not request an app translation fragment.');
+
+for (const language of supported) {
+  assert.equal(Object.hasOwn(dictionaries[language],'panel.menu'),false);
+  const hass={locale:{language},localize:key=>key==='ui.sidebar.sidebar_toggle'?`${language}: native sidebar`:undefined};
+  assert.equal(localize('panel.menu',hass),`${language}: native sidebar`);
+  assert.equal(localize('panel.menu',{...hass}),`${language}: native sidebar`);
+}

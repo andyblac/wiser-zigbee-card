@@ -57,7 +57,6 @@
   "layout.config_save_error": "A kártya beállításai nem menthetők. Használja a kártyaszerkesztőt a mentéshez.",
   "card.magnifier": "Nagyító",
   "card.lens_size": "Nagyító mérete",
-  "panel.menu": "Oldalsáv megjelenítése/elrejtése",
   "panel.settings": "Panelbeállítások",
   "panel.editor_error": "Nem sikerült megnyitni a szerkesztőt. Zárja be ezt a párbeszédablakot, majd próbálja újra.",
   "panel.save_error": "Nem sikerült menteni a beállításokat a Home Assistantba. Próbálja újra.",

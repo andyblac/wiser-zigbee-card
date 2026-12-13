@@ -64,9 +64,8 @@ function setup(sessionStorage, errors = []) {
     requiredTranslationFragments: require("./load-ts.cjs")(
       "src/localize/localize.ts",
     ).requiredTranslationFragments,
-    localize: (key) =>
-      ({ "panel.retry": "Retry", "panel.save_error": "Unable to save" })[key] ||
-      key,
+    localize: (key,hass) => key === "panel.menu" ? hass?.localize?.("ui.sidebar.sidebar_toggle") || ""
+      : ({ "panel.retry": "Retry", "panel.save_error": "Unable to save" })[key] || key,
     HTMLElement: Element,
     window: { loadCardHelpers: async () => ({}), sessionStorage },
     CustomEvent: class {
@@ -556,5 +555,25 @@ test("version mismatch keeps the UI localized and its logged cause English in ev
       "Wiser Zigbee requires its matching Zigbee card build",
     );
     assert.notEqual(errors.at(-1).message, errors.at(-1).cause.message);
+  }
+});
+
+test('core sidebar labels remain available before and after deferred fragment loading in every language',async()=>{
+  for(const language of ['da','de','en-GB','en-US','es','fi','fr','hu','nb','nl','pt','sv']){
+    const panel=setup();
+    const pending=[],fragments=[];
+    const native=key=>key==='ui.sidebar.sidebar_toggle'?`${language}: native sidebar`:'';
+    panel.hass={language,locale:{language},localize:native,loadFragmentTranslation:fragment=>{
+      fragments.push(fragment);return new Promise(resolve=>pending.push(resolve));
+    }};
+    assert.equal(panel.shadowRoot.getElementById('menu').attributes['aria-label'],`${language}: native sidebar`);
+    const loading=panel._translationLoad.promise;
+    for(let index=0;index<2;index++){
+      assert.equal(pending.length,1);
+      pending.shift()(native);await new Promise(resolve=>setImmediate(resolve));
+    }
+    await loading;
+    assert.equal(panel.shadowRoot.getElementById('menu').attributes['aria-label'],`${language}: native sidebar`);
+    assert.deepEqual(fragments,['lovelace','config']);
   }
 });

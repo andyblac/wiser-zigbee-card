@@ -34,6 +34,7 @@ const languages = {
 } satisfies Record<string, Record<string, string>>;
 // Core and Lovelace labels are owned by HA; no local copies.
 const nativeKeys: Record<string, string> = {
+  "panel.menu": "ui.sidebar.sidebar_toggle",
   "panel.cancel": "ui.common.cancel",
   "panel.retry": "ui.panel.app.retry",
   "common.copy": "ui.common.copy",

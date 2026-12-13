@@ -57,7 +57,6 @@
   "layout.config_save_error": "Unable to save this card’s configuration. Use the card editor to save.",
   "card.magnifier": "Magnifying glass",
   "card.lens_size": "Lens size",
-  "panel.menu": "Toggle sidebar",
   "panel.settings": "Panel settings",
   "panel.editor_error": "Unable to open the editor. Close this dialog and try again.",
   "panel.save_error": "Unable to save settings to Home Assistant. Please try again.",

@@ -57,7 +57,6 @@
   "layout.config_save_error": "Kan de configuratie van deze kaart niet opslaan. Gebruik de kaarteditor om op te slaan.",
   "card.magnifier": "Vergrootglas",
   "card.lens_size": "Lensgrootte",
-  "panel.menu": "Zijbalk tonen of verbergen",
   "panel.settings": "Paneelinstellingen",
   "panel.editor_error": "Kan de editor niet openen. Sluit dit dialoogvenster en probeer het opnieuw.",
   "panel.save_error": "Kan de instellingen niet opslaan in Home Assistant. Probeer het opnieuw.",

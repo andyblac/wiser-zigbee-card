@@ -57,7 +57,6 @@
   "layout.config_save_error": "Kortin asetusten tallentaminen epäonnistui. Tallenna asetukset korttieditorissa.",
   "card.magnifier": "Suurennuslasi",
   "card.lens_size": "Linssin koko",
-  "panel.menu": "Näytä tai piilota sivupalkki",
   "panel.settings": "Paneelin asetukset",
   "panel.editor_error": "Editorin avaaminen epäonnistui. Sulje valintaikkuna ja yritä uudelleen.",
   "panel.save_error": "Asetusten tallentaminen Home Assistantiin epäonnistui. Yritä uudelleen.",

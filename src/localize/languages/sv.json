@@ -57,7 +57,6 @@
   "layout.config_save_error": "Det gick inte att spara kortets konfiguration. Använd kortredigeraren för att spara.",
   "card.magnifier": "Förstoringsglas",
   "card.lens_size": "Linsstorlek",
-  "panel.menu": "Visa eller dölj sidopanel",
   "panel.settings": "Panelinställningar",
   "panel.editor_error": "Det gick inte att öppna redigeraren. Stäng dialogrutan och försök igen.",
   "panel.save_error": "Det gick inte att spara inställningarna i Home Assistant. Försök igen.",
