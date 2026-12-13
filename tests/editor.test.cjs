@@ -390,3 +390,38 @@ for (const file of catalogueFiles) {
 console.log(
   "Native dimmed title placeholders and custom titles pass in all 12 languages.",
 );
+
+(async () => {
+  for (const file of catalogueFiles) {
+    const language = file.slice(0, -5),
+      calls = [];
+    const candidate = new output.exports.WiserZigbeeCardEditor();
+    candidate.hass = {
+      locale: { language },
+      localize: () => "",
+      loadFragmentTranslation: async (fragment) => {
+        calls.push(fragment);
+        return (key) =>
+          key.startsWith(`ui.panel.${fragment}.`)
+            ? `${language}: ${key}`
+            : undefined;
+      },
+      loadBackendTranslation: async () => (key) =>
+        key.startsWith("component.") ? `${language}: ${key}` : undefined,
+    };
+    candidate.updated(new Map([["hass", {}]]));
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(
+      candidate.computeLabel({ name: "theme_mode" }),
+      `${language}: ui.panel.lovelace.editor.card.map.theme_mode`,
+    );
+    candidate.updated(new Map([["hass", {}]]));
+    assert.deepEqual(calls, ["lovelace", "config"]);
+  }
+  console.log(
+    "Standalone editor cold-start native labels redraw in all 12 languages.",
+  );
+})().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

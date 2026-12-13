@@ -9,7 +9,11 @@ import { WiserZigbeeCardConfig, NetworkOrientation } from "./types";
 import { property, state } from "lit/decorators.js";
 import { fetchHubs } from "./data/websockets";
 import { CARD_VERSION } from "./const";
-import { localize } from "./localize/localize";
+import {
+  localize,
+  ensureTranslations,
+  withTranslations,
+} from "./localize/localize";
 import { watchNativeElements } from "./native-ui";
 
 export class WiserZigbeeCardEditor
@@ -24,6 +28,7 @@ export class WiserZigbeeCardEditor
   @state() private _hubs: string[] = [];
   @state() private _formReady = !!customElements.get("ha-form");
   private loadingForm?: Promise<void>;
+  private translationRequest?: Promise<void>;
   private readonly boundLayoutSaveHandler = this.save_layout.bind(this);
   private readonly computeLabel = (schema: { name: string }) =>
     this.t(
@@ -62,6 +67,25 @@ export class WiserZigbeeCardEditor
     super.disconnectedCallback();
   }
   protected updated(changed): void {
+    if (changed.has("hass")) {
+      const request = ensureTranslations(this.hass);
+      if (request && request !== this.translationRequest) {
+        this.translationRequest = request;
+        void request
+          .then(() => {
+            if (this.translationRequest === request && this.hass)
+              this.hass = withTranslations(this.hass);
+          })
+          .catch((error) => {
+            if (this.translationRequest === request)
+              this.translationRequest = undefined;
+            console.error(
+              "Unable to load Home Assistant Zigbee editor translations",
+              error,
+            );
+          });
+      }
+    }
     if (changed.has("hass") && this.hass && !changed.get("hass")) {
       void fetchHubs(this.hass)
         .then((hubs) => {

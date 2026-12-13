@@ -91,7 +91,10 @@ const { WiserZigbeeCard } = load("src/wiser-zigbee-card.ts", {
   "./areas": { withDeviceAreas: async (_, data) => data },
   "./fit": load("src/fit.ts"),
   "./link-labels": load("src/link-labels.ts"),
-  "./device-info": { ...load("src/device-info.ts"), deviceInfoEntity: async () => "sensor.office_signal" },
+  "./device-info": {
+    ...load("src/device-info.ts"),
+    deviceInfoEntity: async () => "sensor.office_signal",
+  },
   "./cloud-link": load("src/cloud-link.ts", {
     "./home-assistant-link": load("src/home-assistant-link.ts"),
   }),
@@ -120,16 +123,26 @@ const { WiserZigbeeCard } = load("src/wiser-zigbee-card.ts", {
     "sv",
   ]) {
     let loads = 0;
+    const fragments = [];
     nativeLabels.hass = {
       language,
+      localize: () => "",
+      loadFragmentTranslation: async (fragment) => {
+        fragments.push(fragment);
+        return (key) =>
+          key.startsWith(`ui.panel.${fragment}.`)
+            ? `${language}: ${key}`
+            : undefined;
+      },
       loadBackendTranslation: async (category, integrations) => {
         loads++;
         assert.equal(category, "entity");
         assert.deepEqual(Array.from(integrations), ["wiser"]);
-        return (key) => `${language}: ${key}`;
+        return (key) =>
+          key.startsWith("component.") ? `${language}: ${key}` : undefined;
       },
     };
-    nativeLabels.loadSignalTranslations();
+    nativeLabels.loadNativeTranslations();
     await new Promise((resolve) => setImmediate(resolve));
     assert.equal(
       nativeLabels.hass.localize(
@@ -137,8 +150,17 @@ const { WiserZigbeeCard } = load("src/wiser-zigbee-card.ts", {
       ),
       `${language}: component.wiser.entity.sensor.signal.state.good`,
     );
-    nativeLabels.loadSignalTranslations();
+    assert.equal(
+      nativeLabels.t("editor.theme_dark"),
+      `${language}: ui.panel.lovelace.editor.card.map.theme_modes.dark`,
+    );
+    assert.equal(
+      nativeLabels.t("zigbee.type"),
+      `${language}: ui.panel.config.zha.visualization.device_type`,
+    );
+    nativeLabels.loadNativeTranslations();
     assert.equal(loads, 1);
+    assert.deepEqual(fragments, ["lovelace", "config"]);
   }
   assert.equal(draws, 12);
   let resolveOld;
@@ -149,12 +171,13 @@ const { WiserZigbeeCard } = load("src/wiser-zigbee-card.ts", {
         resolveOld = resolve;
       }),
   };
-  nativeLabels.loadSignalTranslations();
+  nativeLabels.loadNativeTranslations();
+  await Promise.resolve();
   nativeLabels.hass = {
     language: "fr",
     loadBackendTranslation: async () => () => "French",
   };
-  nativeLabels.loadSignalTranslations();
+  nativeLabels.loadNativeTranslations();
   await new Promise((resolve) => setImmediate(resolve));
   resolveOld(() => "Stale German");
   await new Promise((resolve) => setImmediate(resolve));

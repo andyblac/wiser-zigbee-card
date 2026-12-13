@@ -15,6 +15,14 @@ import sv from "./languages/sv.json";
 export interface TranslationContext {
   language?: string;
   locale?: { language?: string; number_format?: NumberFormat };
+  connection?: object;
+  loadFragmentTranslation?: (
+    fragment: string,
+  ) => Promise<NativeLocalize | void>;
+  loadBackendTranslation?: (
+    category: string,
+    integrations: string[],
+  ) => Promise<NativeLocalize | void>;
   localize?: (key: string, ...args: any[]) => string | undefined;
 }
 export type SupportedLanguage = keyof typeof languages;
@@ -90,9 +98,108 @@ export const requiredTranslationFragments = [
     Object.values({ ...nativeKeys, ...optionalNativeKeys })
       .map((key) => /^ui\.panel\.([^.]+)\./.exec(key)?.[1])
       // ui.panel.app belongs to the core frontend catalogue, not a lazy panel fragment.
-      .filter((fragment): fragment is string => !!fragment && fragment !== "app"),
+      .filter(
+        (fragment): fragment is string => !!fragment && fragment !== "app",
+      ),
   ),
 ];
+
+type NativeLocalize = (key: string, ...args: any[]) => string | undefined;
+interface TranslationLoad {
+  promise?: Promise<void>;
+  localizers: NativeLocalize[];
+}
+const translationLoads = new WeakMap<object, Map<string, TranslationLoad>>();
+const translationContexts = new WeakMap<object, object>();
+const translatedLanguages = new WeakMap<NativeLocalize, string>();
+const localizerContexts = new WeakMap<NativeLocalize, object>();
+const translationLanguage = (hass: TranslationContext) =>
+  hass.locale?.language || hass.language || "en-US";
+const translationContext = (hass: TranslationContext) =>
+  hass.connection ||
+  translationContexts.get(hass) ||
+  (hass.localize && localizerContexts.get(hass.localize)) ||
+  hass;
+
+/** Share native resources between standalone cards, editors and the panel. */
+export function ensureTranslations(
+  hass?: TranslationContext,
+): Promise<void> | undefined {
+  if (!hass || (!hass.loadFragmentTranslation && !hass.loadBackendTranslation))
+    return undefined;
+  const context = translationContext(hass);
+  let entries = translationLoads.get(context);
+  if (!entries) translationLoads.set(context, (entries = new Map()));
+  const language = translationLanguage(hass);
+  let entry = entries.get(language);
+  if (entry?.promise) return entry.promise;
+  entry = { localizers: [] };
+  entries.set(language, entry);
+  const current = entry;
+  current.promise = (async () => {
+    // Retain each returned localizer: HA may publish its new context on a later update.
+    const requests: Promise<NativeLocalize | void>[] = [];
+    if (hass.loadFragmentTranslation) {
+      requests.push(
+        ...requiredTranslationFragments.map((fragment) =>
+          Promise.resolve().then(() => hass.loadFragmentTranslation!(fragment)),
+        ),
+      );
+    }
+    // Wiser owns these protocol states in its HA entity translations, not the card.
+    if (hass.loadBackendTranslation) {
+      requests.push(
+        Promise.resolve().then(() =>
+          hass.loadBackendTranslation!("entity", ["wiser"]),
+        ),
+      );
+    }
+    const results = await Promise.all(requests);
+    current.localizers = results.filter(
+      (value): value is NativeLocalize => typeof value === "function",
+    );
+  })().catch((error) => {
+    current.promise = undefined;
+    throw error;
+  });
+  return current.promise;
+}
+
+function nativeText(
+  hass: TranslationContext | undefined,
+  key: string,
+  ...args: any[]
+): string | undefined {
+  // A copied HA context may temporarily retain our wrapper from another language.
+  const wrapperLanguage =
+    hass?.localize && translatedLanguages.get(hass.localize);
+  const direct =
+    !hass || (wrapperLanguage && wrapperLanguage !== translationLanguage(hass))
+      ? undefined
+      : hass.localize?.(key, ...args);
+  if (direct && direct !== key) return direct;
+  if (!hass) return undefined;
+  const entry = translationLoads
+    .get(translationContext(hass))
+    ?.get(translationLanguage(hass));
+  for (const localize of entry?.localizers || []) {
+    const value = localize(key, ...args);
+    if (value && value !== key) return value;
+  }
+  return undefined;
+}
+
+/** Refresh Lit hosts without losing earlier fragments or creating another load context. */
+export function withTranslations<T extends TranslationContext>(hass: T): T {
+  const translated = {
+    ...hass,
+    localize: (key: string, ...args: any[]) => nativeText(hass, key, ...args),
+  };
+  translationContexts.set(translated, translationContext(hass));
+  translatedLanguages.set(translated.localize, translationLanguage(hass));
+  localizerContexts.set(translated.localize, translationContext(hass));
+  return translated;
+}
 
 export function languageFor(hass?: TranslationContext): SupportedLanguage {
   const language = (
@@ -119,7 +226,7 @@ export function localize(
   let translated: string | undefined;
   const nativeKey = nativeKeys[key] || optionalNativeKeys[key];
   if (nativeKey) {
-    const result = hass?.localize?.(nativeKey);
+    const result = nativeText(hass, nativeKey);
     if (result && result !== nativeKey) translated = result;
     if (nativeKeys[key]) return translated ?? "";
   }

@@ -66,6 +66,8 @@ import { SubscribeMixin } from "./components/subscribe-mixin";
 import {
   localize,
   localizeCount,
+  ensureTranslations,
+  withTranslations,
   formatNumberForHass,
   localizeSignal,
   compactSignal,
@@ -152,7 +154,7 @@ export class WiserZigbeeCard
   private statusPalette = "";
   private displayLanguage = "";
   private displayNumberFormat?: string;
-  private signalTranslationsLanguage?: string;
+  private translationRequest?: Promise<void>;
   private appearanceState = "";
   private tooltipBackground = "#fff";
   private tooltipForeground = "#273448";
@@ -374,40 +376,31 @@ export class WiserZigbeeCard
     this.initialLayoutView = undefined;
     this.savedLayoutView = undefined;
   }
-  private loadSignalTranslations(): void {
-    const hass = this.hass as HomeAssistant & {
-      loadBackendTranslation?: (
-        category: string,
-        integrations: string[],
-      ) => Promise<((key: string, ...args: any[]) => string) | void>;
-    };
-    const language = hass?.locale?.language || hass?.language;
-    if (
-      !hass?.loadBackendTranslation ||
-      language === this.signalTranslationsLanguage
-    )
-      return;
-    this.signalTranslationsLanguage = language;
-    // Wiser owns these protocol states in its HA entity translations, not the panel.
-    void hass
-      .loadBackendTranslation("entity", ["wiser"])
-      .then((localize) => {
-        if (language !== (this.hass?.locale?.language || this.hass?.language))
-          return;
-        if (typeof localize === "function")
-          this.hass = { ...this.hass!, localize };
+  private loadNativeTranslations(): void {
+    const hass = this.hass;
+    const request = ensureTranslations(hass);
+    if (!request || request === this.translationRequest) return;
+    this.translationRequest = request;
+    void request
+      .then(() => {
+        if (this.translationRequest !== request || !this.hass) return;
+        this.hass = withTranslations(this.hass);
         this.requestUpdate();
         if (this.network) this.drawNetwork(true);
       })
       .catch((error) => {
-        if (this.signalTranslationsLanguage === language)
-          this.signalTranslationsLanguage = undefined;
-        console.error("Unable to load Wiser signal entity translations", error);
+        if (this.translationRequest === request)
+          this.translationRequest = undefined;
+        console.error(
+          "Unable to load Home Assistant Zigbee translations",
+          error,
+        );
       });
   }
+
   protected updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (changed.has("hass")) this.loadSignalTranslations();
+    if (changed.has("hass")) this.loadNativeTranslations();
     this.positionBatteryLevels();
     if (changed.has("zigbeeData") || changed.has("config"))
       this.positionAreaIcons();

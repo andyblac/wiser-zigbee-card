@@ -61,11 +61,13 @@ function setup(sessionStorage, errors = []) {
         ...args,
       );
     },
-    requiredTranslationFragments: require("./load-ts.cjs")(
-      "src/localize/localize.ts",
-    ).requiredTranslationFragments,
-    localize: (key,hass) => key === "panel.menu" ? hass?.localize?.("ui.sidebar.sidebar_toggle") || ""
-      : ({ "panel.retry": "Retry", "panel.save_error": "Unable to save" })[key] || key,
+    ...require("./load-ts.cjs")("src/localize/localize.ts"),
+    localize: (key, hass) =>
+      key === "panel.menu"
+        ? hass?.localize?.("ui.sidebar.sidebar_toggle") || ""
+        : { "panel.retry": "Retry", "panel.save_error": "Unable to save" }[
+            key
+          ] || key,
     HTMLElement: Element,
     window: { loadCardHelpers: async () => ({}), sessionStorage },
     CustomEvent: class {
@@ -84,7 +86,7 @@ function setup(sessionStorage, errors = []) {
     readFileSync(
       resolve(__dirname, "../src/wiser-zigbee-panel.js"),
       "utf8",
-    ).replace(/^import .*;\n/gm, ""),
+    ).replace(/^import[\s\S]*?;\n/gm, ""),
     context,
   );
   return new (registry.get("wiser-zigbee-panel"))();
@@ -277,13 +279,17 @@ test("panel waits for native Lovelace translations before rendering the editor",
   };
   panel.panel = { config: { panel_id: "registry-panel", hubs: ["hub"] } };
   const opening = panel._openEditor();
-  assert.deepEqual(fragments, ["lovelace"]);
+  await Promise.resolve();
+  assert.deepEqual(fragments, ["lovelace", "config"]);
   assert.equal(panel._editors.length, 0);
   assert.equal(panel.shadowRoot.getElementById("save").disabled, true);
   finish(nativeLocalize);
   await opening;
   assert.deepEqual(fragments, ["lovelace", "config"]);
-  assert.equal(panel._editors[0].hass.localize, nativeLocalize);
+  assert.equal(
+    panel._editors[0].hass.localize("example"),
+    nativeLocalize("example"),
+  );
   assert.equal(panel._editors[0].hass.language, "de");
   assert.equal(panel.shadowRoot.getElementById("save").disabled, false);
 });
@@ -344,12 +350,15 @@ test("a delayed request cannot overwrite translations after switching language a
   let finishOldRequest;
   panel.hass = {
     language: "de",
-    loadFragmentTranslation: () =>
-      new Promise((resolve) => {
-        finishOldRequest = resolve;
-      }),
+    loadFragmentTranslation: (fragment) =>
+      fragment === "config"
+        ? Promise.resolve(() => "Stale German")
+        : new Promise((resolve) => {
+            finishOldRequest = resolve;
+          }),
   };
   const oldLoad = panel._loadTranslations();
+  await Promise.resolve();
   panel.hass = {
     language: "fr",
     loadFragmentTranslation: async () => () => "French",
@@ -558,22 +567,48 @@ test("version mismatch keeps the UI localized and its logged cause English in ev
   }
 });
 
-test('core sidebar labels remain available before and after deferred fragment loading in every language',async()=>{
-  for(const language of ['da','de','en-GB','en-US','es','fi','fr','hu','nb','nl','pt','sv']){
-    const panel=setup();
-    const pending=[],fragments=[];
-    const native=key=>key==='ui.sidebar.sidebar_toggle'?`${language}: native sidebar`:'';
-    panel.hass={language,locale:{language},localize:native,loadFragmentTranslation:fragment=>{
-      fragments.push(fragment);return new Promise(resolve=>pending.push(resolve));
-    }};
-    assert.equal(panel.shadowRoot.getElementById('menu').attributes['aria-label'],`${language}: native sidebar`);
-    const loading=panel._translationLoad.promise;
-    for(let index=0;index<2;index++){
-      assert.equal(pending.length,1);
-      pending.shift()(native);await new Promise(resolve=>setImmediate(resolve));
-    }
+test("core sidebar labels remain available before and after deferred fragment loading in every language", async () => {
+  for (const language of [
+    "da",
+    "de",
+    "en-GB",
+    "en-US",
+    "es",
+    "fi",
+    "fr",
+    "hu",
+    "nb",
+    "nl",
+    "pt",
+    "sv",
+  ]) {
+    const panel = setup();
+    const pending = [],
+      fragments = [];
+    const native = (key) =>
+      key === "ui.sidebar.sidebar_toggle" ? `${language}: native sidebar` : "";
+    panel.hass = {
+      language,
+      locale: { language },
+      localize: native,
+      loadFragmentTranslation: (fragment) => {
+        fragments.push(fragment);
+        return new Promise((resolve) => pending.push(resolve));
+      },
+    };
+    assert.equal(
+      panel.shadowRoot.getElementById("menu").attributes["aria-label"],
+      `${language}: native sidebar`,
+    );
+    const loading = panel._translationLoad.promise;
+    await Promise.resolve();
+    assert.equal(pending.length, 2);
+    for (const resolve of pending) resolve(native);
     await loading;
-    assert.equal(panel.shadowRoot.getElementById('menu').attributes['aria-label'],`${language}: native sidebar`);
-    assert.deepEqual(fragments,['lovelace','config']);
+    assert.equal(
+      panel.shadowRoot.getElementById("menu").attributes["aria-label"],
+      `${language}: native sidebar`,
+    );
+    assert.deepEqual(fragments, ["lovelace", "config"]);
   }
 });

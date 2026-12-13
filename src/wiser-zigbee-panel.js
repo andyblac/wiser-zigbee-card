@@ -1,4 +1,8 @@
-import { localize, requiredTranslationFragments } from "./localize/localize";
+import {
+  localize,
+  ensureTranslations,
+  withTranslations,
+} from "./localize/localize";
 import { normalizeLegacyTitle } from "./sanitize-config";
 import { CARD_VERSION } from "./const";
 import { errorMessage } from "./error-message";
@@ -109,7 +113,6 @@ class WiserZigbeePanel extends HTMLElement {
   }
 
   set hass(hass) {
-    const previousHass = this._hass;
     this._hass = hass;
     this._localizeControls();
     for (const card of this._cards) {
@@ -117,7 +120,7 @@ class WiserZigbeePanel extends HTMLElement {
     }
     for (const editor of this._editors) editor.hass = hass;
     this.shadowRoot.getElementById("settings").hidden = !hass?.user?.is_admin;
-    if (hass && (!previousHass || previousHass.language !== hass.language)) {
+    if (hass) {
       void this._loadTranslations().catch((error) => {
         if (this.shadowRoot.getElementById("editor-dialog").open)
           this.shadowRoot.getElementById("editor-error").textContent =
@@ -129,19 +132,17 @@ class WiserZigbeePanel extends HTMLElement {
 
   async _loadTranslations() {
     const hass = this._hass;
-    if (!hass?.loadFragmentTranslation) return;
-    if (this._translationLoad?.language === hass.language)
+    if (!hass) return;
+    const request = ensureTranslations(hass);
+    if (!request) return;
+    if (this._translationLoad?.request === request)
       return this._translationLoad.promise;
-    const load = { language: hass.language };
+    const load = { request };
     this._translationLoad = load;
     load.promise = (async () => {
-      // Sequential loads ensure the returned localizer includes every fragment.
-      let localize;
-      for (const fragment of requiredTranslationFragments) {
-        localize = (await hass.loadFragmentTranslation(fragment)) || localize;
-        if (this._translationLoad !== load) return this._loadTranslations();
-      }
-      if (localize) this.hass = { ...this._hass, localize };
+      await request;
+      if (this._translationLoad !== load) return this._loadTranslations();
+      if (this._hass) this.hass = withTranslations(this._hass);
     })().catch((error) => {
       if (this._translationLoad === load) this._translationLoad = undefined;
       throw error;
