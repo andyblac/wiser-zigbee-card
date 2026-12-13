@@ -1,4 +1,4 @@
-import { sanitizeConfig } from "./sanitize-config";
+import { normalizeLegacyTitle, sanitizeConfig } from "./sanitize-config";
 import { LitElement, html, TemplateResult, css } from "lit";
 import {
   HomeAssistant,
@@ -40,7 +40,10 @@ export class WiserZigbeeCardEditor
   }
 
   public setConfig(config: WiserZigbeeCardConfig): void {
-    this._config = { ...config, auto_update: config.auto_update ?? true };
+    this._config = normalizeLegacyTitle({
+      ...config,
+      auto_update: config.auto_update ?? true,
+    });
     void this.loadNativeForm();
   }
   connectedCallback(): void {
@@ -102,7 +105,7 @@ export class WiserZigbeeCardEditor
     const data = {
       ...this._config,
       hub: this._config.hub || this._hubs[0],
-      name: this._config.name ?? this.t("card.title"),
+      name: this._config.name ?? "",
       theme_mode: this._config.theme_mode ?? "auto",
       show_detailed_view: !(this._config.map_only ?? false),
       map_height: this._config.map_height ?? null,
@@ -118,7 +121,8 @@ export class WiserZigbeeCardEditor
         disabled: hubs.length === 0,
         selector: { select: { options: hubs, mode: "dropdown" } },
       },
-      { name: "name", selector: { text: {} } },
+      // HA renders an optional field's default as a dimmed placeholder, not a value.
+      { name: "name", default: this.t("card.title"), selector: { text: {} } },
       {
         name: "map_height",
         selector: {
@@ -293,9 +297,9 @@ export class WiserZigbeeCardEditor
       delete next.layout_orientation;
       delete next.layout_group_by;
     }
-    // Keep the implicit default translated when other form fields change.
-    if (this._config.name == null && next.name === this.t("card.title"))
-      delete next.name;
+    // Clearing a custom title restores the translated default without saving it.
+    // Custom titles remain saved; sanitization only removes the legacy English default.
+    if (next.name == null || next.name === "") delete next.name;
     this._config = sanitizeConfig(next);
     fireEvent(this, "config-changed", { config: this._config });
   }

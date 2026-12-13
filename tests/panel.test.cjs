@@ -53,6 +53,9 @@ function setup(sessionStorage) {
   const registry = new Map([["wiser-zigbee-card", Element]]);
   const context = vm.createContext({
     CARD_VERSION: "test-version",
+    normalizeLegacyTitle: require("./load-ts.cjs")("src/sanitize-config.ts")
+      .normalizeLegacyTitle,
+    errorMessage: require("./load-ts.cjs")("src/error-message.ts").errorMessage,
     requiredTranslationFragments: require("./load-ts.cjs")(
       "src/localize/localize.ts",
     ).requiredTranslationFragments,
@@ -165,6 +168,7 @@ test("panel overrides saved fixed map heights and hides the height editor", asyn
 test("load errors display a retry action", async () => {
   const panel = setup();
   panel.panel = { config: { panel_id: "registry-panel", hubs: null } };
+  await new Promise((resolve) => setImmediate(resolve));
   const children = panel.shadowRoot.querySelector("main").children;
   assert.ok(children[0].textContent);
   assert.equal(children[1].textContent, "Retry");
@@ -503,4 +507,24 @@ test("layout save only updates its own hub and requires an administrator", async
     /administrators/,
   );
   assert.equal(panel.shadowRoot.getElementById("settings").hidden, true);
+});
+
+test("legacy default titles become implicit for every hub without losing custom titles or layout", () => {
+  const panel = setup();
+  panel.panel = {
+    config: {
+      panel_id: "registry-panel",
+      hubs: ["first", "second"],
+      card_configs: {
+        first: {
+          name: "Zigbee network",
+          layout_data: { device: { x: 12, y: 34 } },
+        },
+        second: { name: "My network" },
+      },
+    },
+  };
+  assert.equal(panel._cardConfig("first").name, undefined);
+  assert.equal(panel._cardConfig("first").layout_data.device.x, 12);
+  assert.equal(panel._cardConfig("second").name, "My network");
 });

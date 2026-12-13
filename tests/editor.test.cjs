@@ -121,7 +121,7 @@ assert.equal(events.at(-1).detail.config.orientation, "vertical");
 assert.deepEqual(events.at(-1).detail.config.layout_data, layout);
 assert.equal(change({ hub: "two" }).layout_data, undefined);
 assert.equal(events.at(-1).detail.config.layout_view, undefined);
-assert.equal(change({ name: "" }).name, "");
+assert.equal(change({ name: "" }).name, undefined);
 assert.equal(
   editor.render().values.find((value) => value && value.name === "").name,
   "",
@@ -132,16 +132,32 @@ assert.ok(
   "Default is vertical rows",
 );
 editor.hass = { language: "de" };
-assert.ok(
-  editor.render().values.some((value) => value?.name === "Zigbee-Netzwerk"),
+assert.ok(editor.render().values.some((value) => value?.name === ""));
+assert.equal(
+  editor
+    .render()
+    .values.filter(Array.isArray)
+    .flat()
+    .find((field) => field?.name === "name").default,
+  "Zigbee-Netzwerk",
 );
-assert.equal(change({ name: "Zigbee-Netzwerk", hub: "two" }).name, undefined);
+assert.equal(
+  change({ name: "Zigbee-Netzwerk", hub: "two" }).name,
+  "Zigbee-Netzwerk",
+);
+change({ name: "" });
 editor.hass = { language: "fr" };
-assert.ok(
-  editor.render().values.some((value) => value?.name === "Réseau Zigbee"),
+assert.ok(editor.render().values.some((value) => value?.name === ""));
+assert.equal(
+  editor
+    .render()
+    .values.filter(Array.isArray)
+    .flat()
+    .find((field) => field?.name === "name").default,
+  "Réseau Zigbee",
 );
 assert.equal(change({ name: "My network" }).name, "My network");
-assert.equal(change({ name: "" }).name, "");
+assert.equal(change({ name: "" }).name, undefined);
 console.log("Native selector schema and configuration events passed.");
 
 editor.setConfig({ type: "custom:wiser-zigbee-card" });
@@ -325,3 +341,52 @@ assert.equal("layout_group_by" in cleaned, false);
 assert.deepEqual(cleaned.layout_data, layout);
 assert.equal(change({ orientation: "pie" }).layout_data, undefined);
 editor.setConfig({ type: "custom:wiser-zigbee-card" });
+
+// Native placeholders change with the user locale without ever becoming saved names.
+const catalogueFiles = fs
+  .readdirSync("src/localize/languages")
+  .filter((file) => file.endsWith(".json"));
+const translatedTitle = require("./load-ts.cjs")(
+  "src/localize/localize.ts",
+).localize;
+for (const file of catalogueFiles) {
+  const language = file.slice(0, -5);
+  const candidate = new output.exports.WiserZigbeeCardEditor();
+  candidate.setConfig({
+    type: "custom:wiser-zigbee-card",
+    hub: "one",
+    name: "Zigbee network",
+  });
+  candidate.hass = { locale: { language } };
+  const view = candidate.render();
+  const field = view.values
+    .filter(Array.isArray)
+    .flat()
+    .find((field) => field?.name === "name");
+  assert.equal(field.default, translatedTitle("card.title", candidate.hass));
+  assert.ok(view.values.some((value) => value?.name === ""));
+  candidate.valueChanged({
+    stopPropagation() {},
+    detail: { value: { name: "", show_labels: true } },
+  });
+  assert.equal(Object.hasOwn(events.at(-1).detail.config, "name"), false);
+  candidate.valueChanged({
+    stopPropagation() {},
+    detail: { value: { name: "My custom title" } },
+  });
+  assert.equal(events.at(-1).detail.config.name, "My custom title");
+  candidate.hass = { locale: { language: "fr" } };
+  assert.ok(
+    candidate
+      .render()
+      .values.some((value) => value?.name === "My custom title"),
+  );
+  candidate.valueChanged({
+    stopPropagation() {},
+    detail: { value: { name: undefined } },
+  });
+  assert.equal(Object.hasOwn(events.at(-1).detail.config, "name"), false);
+}
+console.log(
+  "Native dimmed title placeholders and custom titles pass in all 12 languages.",
+);

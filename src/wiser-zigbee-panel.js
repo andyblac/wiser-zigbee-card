@@ -1,5 +1,7 @@
 import { localize, requiredTranslationFragments } from "./localize/localize";
+import { normalizeLegacyTitle } from "./sanitize-config";
 import { CARD_VERSION } from "./const";
+import { errorMessage } from "./error-message";
 /** Sidebar host for the existing Wiser Zigbee card. */
 class WiserZigbeePanel extends HTMLElement {
   constructor() {
@@ -190,7 +192,7 @@ class WiserZigbeePanel extends HTMLElement {
   _cardConfig(hub) {
     return {
       layout_id: `wiser-zigbee-panel:${hub}`,
-      ...this._config.card_configs?.[hub],
+      ...normalizeLegacyTitle(this._config.card_configs?.[hub] || {}),
       type: "custom:wiser-zigbee-card",
       hub,
       map_height: null,
@@ -368,13 +370,9 @@ class WiserZigbeePanel extends HTMLElement {
       this._editors = [];
       this._loadCards();
     } catch (error) {
-      const detail =
-        error?.code === "invalid_config" && typeof error.message === "string"
-          ? ` ${error.message}`
-          : "";
+      const detail = ` ${await errorMessage(this._hass, error, "wiser/panel/configure")}`;
       this.shadowRoot.getElementById("editor-error").textContent =
         this._t("panel.save_error") + detail;
-      console.error("Unable to save Wiser panel settings", error);
     } finally {
       save.disabled = false;
     }
@@ -407,17 +405,23 @@ class WiserZigbeePanel extends HTMLElement {
       this.shadowRoot.getElementById("settings").disabled = !cards.length;
     } catch (error) {
       if (generation !== this._generation) return;
+      const text = await errorMessage(
+        this._hass,
+        error,
+        "wiser/hubs",
+        this._t("panel.load_error"),
+      );
+      if (generation !== this._generation) return;
       this._cards = [];
       this.shadowRoot.getElementById("hub-tabs").hidden = true;
       this.shadowRoot.getElementById("settings").disabled = true;
       const message = document.createElement("p");
       message.setAttribute("role", "alert");
-      message.textContent = error.message || this._t("panel.load_error");
+      message.textContent = text;
       const retry = document.createElement("ha-button");
       retry.textContent = this._t("panel.retry");
       retry.addEventListener("click", () => this._loadCards());
       main.replaceChildren(message, retry);
-      console.error("Unable to load Wiser Zigbee network", error);
     }
   }
 }

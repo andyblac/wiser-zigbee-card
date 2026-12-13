@@ -1478,7 +1478,8 @@ export class WiserZigbeeCard
     const positions = this.currentPositions();
     if (!positions) return;
     return {
-      name: this.config?.name ?? this.t("card.title"),
+      // Keep implicit titles implicit when transferring settings between languages.
+      ...(this.config?.name != null ? { name: this.config.name } : {}),
       auto_update: this.config?.auto_update ?? true,
       theme_mode: this.themeMode,
       map_only: this.config?.map_only ?? false,
