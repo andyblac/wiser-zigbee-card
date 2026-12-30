@@ -378,39 +378,69 @@ console.log(
 );
 
 for (const language of supported) {
-  for (const [key,nativeKey] of Object.entries({
-    'panel.retry':'ui.panel.app.retry',
-    'common.loading':'ui.common.loading',
+  for (const [key, nativeKey] of Object.entries({
+    "panel.retry": "ui.panel.app.retry",
+    "common.loading": "ui.common.loading",
   })) {
-    assert.equal(Object.hasOwn(dictionaries[language],key),false);
-    assert.equal(localize(key,{locale:{language},localize:requested=>{
-      assert.equal(requested,nativeKey);return `${language}: native label`;
-    }}),`${language}: native label`);
+    assert.equal(Object.hasOwn(dictionaries[language], key), false);
+    assert.equal(
+      localize(key, {
+        locale: { language },
+        localize: (requested) => {
+          assert.equal(requested, nativeKey);
+          return `${language}: native label`;
+        },
+      }),
+      `${language}: native label`,
+    );
   }
 }
-assert.ok(!requiredTranslationFragments.includes('app'),'Core frontend labels must not request an app translation fragment.');
+assert.ok(
+  !requiredTranslationFragments.includes("app"),
+  "Core frontend labels must not request an app translation fragment.",
+);
 
 for (const language of supported) {
-  assert.equal(Object.hasOwn(dictionaries[language],'panel.menu'),false);
-  const hass={locale:{language},localize:key=>key==='ui.sidebar.sidebar_toggle'?`${language}: native sidebar`:undefined};
-  assert.equal(localize('panel.menu',hass),`${language}: native sidebar`);
-  assert.equal(localize('panel.menu',{...hass}),`${language}: native sidebar`);
+  assert.equal(Object.hasOwn(dictionaries[language], "panel.menu"), false);
+  const hass = {
+    locale: { language },
+    localize: (key) =>
+      key === "ui.sidebar.sidebar_toggle"
+        ? `${language}: native sidebar`
+        : undefined,
+  };
+  assert.equal(localize("panel.menu", hass), `${language}: native sidebar`);
+  assert.equal(
+    localize("panel.menu", { ...hass }),
+    `${language}: native sidebar`,
+  );
 }
 
-for (const [key,nativeKey] of Object.entries({
-  'zigbee.type':'ui.panel.config.zha.visualization.device_type',
-  'card.unassigned_area':'ui.panel.config.automation.editor.unassigned',
-  'common.version':'ui.panel.config.zwave_js.visualization.version',
-  'card.empty':'ui.panel.config.zha.groups.no_devices_found',
-  'card.unknown_device':'ui.panel.config.integrations.config_entry.unknown_via_device',
-  'signal.connected':'ui.panel.config.cloud.account.connected',
-  'signal.offline':'ui.panel.config.zha.configuration_page.status_offline',
-  'network.wifi_quality':'ui.panel.config.network.supervisor.signal_strength',
-  'network.ip':'ui.panel.config.network.supervisor.ip',
+for (const [key, nativeKey] of Object.entries({
+  "zigbee.type": "ui.panel.config.zha.visualization.device_type",
+  "card.unassigned_area": "ui.panel.config.automation.editor.unassigned",
+  "common.version": "ui.panel.config.zwave_js.visualization.version",
+  "card.empty": "ui.panel.config.zha.groups.no_devices_found",
+  "card.unknown_device":
+    "ui.panel.config.integrations.config_entry.unknown_via_device",
+  "signal.connected": "ui.panel.config.cloud.account.connected",
+  "signal.offline": "ui.panel.config.zha.configuration_page.status_offline",
+  "network.wifi_quality": "ui.panel.config.network.supervisor.signal_strength",
+  "network.ip": "ui.panel.config.network.supervisor.ip",
 })) {
   for (const language of supported) {
-    assert.equal(Object.hasOwn(dictionaries[language],key),false);
-    assert.equal(localize(key,{locale:{language},localize:requested=>requested===nativeKey?`${language}: native label`:undefined}),`${language}: native label`);
-    assert.equal(localize(key,{locale:{language},localize:()=>undefined}),'');
+    assert.equal(Object.hasOwn(dictionaries[language], key), false);
+    assert.equal(
+      localize(key, {
+        locale: { language },
+        localize: (requested) =>
+          requested === nativeKey ? `${language}: native label` : undefined,
+      }),
+      `${language}: native label`,
+    );
+    assert.equal(
+      localize(key, { locale: { language }, localize: () => undefined }),
+      "",
+    );
   }
 }

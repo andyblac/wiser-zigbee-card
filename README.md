@@ -43,6 +43,8 @@ Wiser Home provides the shared device image catalogue. Under **UI options**, **P
 
 ## Build commands
 
+Builds format source files with Prettier locally. CI checks formatting before bundling.
+
 Use Node.js 24 and install the locked dependencies before building.
 
 ```sh

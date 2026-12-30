@@ -27,7 +27,7 @@ jobs:
           node -e 'const v = require("./package.json").version; if (process.env.RELEASE_TAG !== `v${v}`) throw new Error(`Expected release tag v${v}`);'
       - run: npm run typecheck
       - run: npm test
-      - run: npm run rollup
+      - run: npm run build
         env:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
       - name: Check bundle
