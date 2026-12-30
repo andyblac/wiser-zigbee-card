@@ -17,7 +17,7 @@ const run = (script, flags = []) =>
   });
 const checkFormatting = process.env.CI && process.env.CI !== "false";
 run("node_modules/prettier/bin/prettier.cjs", [
-  checkFormatting ? "--check" : "--write",
+  ...(checkFormatting ? ["--check"] : ["--write", "--list-different"]),
   ".",
 ]);
 run("scripts/build-device-images.cjs");

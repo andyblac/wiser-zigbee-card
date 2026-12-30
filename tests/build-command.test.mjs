@@ -65,7 +65,7 @@ test("direct build entry point preserves validation and channel flags", () => {
         calls.map((call) => call.name),
         ["format", "images", "rollup"],
       );
-      assert.deepEqual(calls[0].args, ["--write", "."]);
+      assert.deepEqual(calls[0].args, ["--write", "--list-different", "."]);
       assert.deepEqual(calls.at(-1).args, [
         "-c",
         "--bundleConfigAsCjs",
