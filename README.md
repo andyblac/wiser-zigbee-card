@@ -1,10 +1,11 @@
 # Wiser Zigbee Card
 
-An interactive Zigbee network map for the [wiserHomeAssistantPlatform](https://github.com/asantaga/wiserHomeAssistantPlatform) integration. See how devices connect to your hub and repeaters, inspect signal quality, and arrange the map to suit your dashboard.
+An interactive Zigbee network map for the [Wiser Home](https://github.com/asantaga/wiserHomeAssistantPlatform) integration. See how devices connect to your hub and repeaters, inspect signal quality, and arrange the map to suit your dashboard.
 
 ![Wiser Zigbee network showing the Home Assistant connection, area groups, device images and signal-coloured links](https://raw.githubusercontent.com/wiki/andyblac/wiser-zigbee-card/images/network-overview.png)
 
-- Real device connections with product images, signal colours and optional link labels.
+- Real Zigbee routes with product images, signal colours and optional link labels.
+- A separate **Cloud** branch for compatible EV chargers reported by Wiser Home. These devices appear without Zigbee signal or route information.
 - Horizontal, Vertical and Pie layouts, with optional Home Assistant area grouping.
 - Device details, zoom controls and a magnifying glass for exploring larger networks.
 - Saved layouts shared through dashboard configuration, plus toolbar Copy/Paste for card and panel settings.
@@ -12,9 +13,9 @@ An interactive Zigbee network map for the [wiserHomeAssistantPlatform](https://g
 
 ## Getting started
 
-Release versions of Wiser Zigbee Card are included with the [wiserHomeAssistantPlatform](https://github.com/asantaga/wiserHomeAssistantPlatform) integration. Install or update the integration to receive the bundled card; no separate card installation is needed.
+Release versions of Wiser Zigbee Card are included with the [Wiser Home](https://github.com/asantaga/wiserHomeAssistantPlatform) integration. Install or update the integration to receive the bundled card; no separate card installation is needed.
 
-You need a configured Wiser integration. Each card displays one hub; add separate cards for additional hubs.
+Each card displays one configured Wiser hub. Add separate cards for additional hubs.
 
 Add **Wiser Zigbee Card** to your dashboard and select **Wiser Hub** in the visual editor.
 
@@ -38,13 +39,16 @@ Originally created by [Mark Parker (@msp1974)](https://github.com/msp1974).
 
 [Report a bug](https://github.com/andyblac/wiser-zigbee-card/issues) or [share ideas and ask questions](https://github.com/andyblac/wiser-zigbee-card/discussions).
 
-Device artwork requires a Wiser integration release containing the shared image catalogue (issue #841). Under **UI options**, **Pre-cache resource images** is disabled by default, so artwork loads only when needed. Enable it on an active Wiser hub to download shared artwork in advance, then reload the browser. Cards use identical image URLs so the browser can reuse cached downloads.
+Wiser Home provides the shared device image catalogue. Under **UI options**, **Pre-cache resource images** is disabled by default, so artwork loads only when needed. Enable it on an active Wiser hub to download shared artwork in advance, then reload the browser. Cards use identical image URLs so the browser can reuse cached downloads.
 
 ## Build commands
 
-Run from this repository with Node dependencies already installed:
+Use Node.js 24 and install the locked dependencies before building.
 
 ```sh
+npm ci
+npm run typecheck
+npm test
 node scripts/build.mjs --dev
 node scripts/build.mjs --release
 ```
